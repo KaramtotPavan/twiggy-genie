@@ -83,3 +83,11 @@ docker run -d -p 3000:3000 --env-file .env twiggy-genie:latest npm run start
 2. Boot backend (`GET http://localhost:4000/api/health` -> `200 {"status":"ok","db":"connected"}`). On boot, `resumeActiveOrderSimulations()` automatically resumes lifecycle progression for active non-terminal orders.
 3. Boot Next.js web server (`GET http://localhost:3000/` -> `200`).
 4. Note for reverse proxies (Nginx / Caddy / Cloudflare / ALB): disable response buffering (`X-Accel-Buffering: no`) on `GET /api/events` (SSE), `POST /mcp` (Streamable HTTP), and `POST /api/chat` (AI stream), and pass `Authorization` and `Mcp-Session-Id` headers intact.
+
+## Vercel frontend
+
+Import [this GitHub repository](https://github.com/KaramtotPavan/twiggy-genie) as a Next.js project with the repository root and master branch. Use the included vercel.json. No custom environment variables are required on Vercel. Keep the database URL, JWT secret and provider keys exclusively on Render.
+
+The frontend uses same-origin requests. The Vercel build forwards API routes and MCP through a fixed upstream at https://twiggy-genie-ofxv.onrender.com. If the Render URL changes, update src/app/bridge/[...segments]/route.ts and redeploy. The direct Render /mcp address remains the recommended endpoint for long-lived external clients. The Vercel proxy has a 60-second invocation limit. EventSource reconnects after disconnects.
+
+Verify the deployed origin by setting TEST_API and TEST_WEB to its URL and running node scripts/judge-check.mjs. Check chat search and group invitations in a signed-out window. Keep Render available for the web app and the judge endpoint.
