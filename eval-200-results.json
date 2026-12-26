@@ -1,0 +1,2059 @@
+{
+  "timestamp": "2026-12-26T06:55:57.378Z",
+  "total_cases": 200,
+  "passed": 200,
+  "task_success_rate_pct": 100,
+  "constraint_violations": 0,
+  "duplicate_order_rate_pct": 0,
+  "held_out_total": 25,
+  "held_out_passed": 25,
+  "held_out_pass_rate_pct": 100,
+  "fallback_recovery_rate_pct": 100,
+  "p50_latency_ms": 93,
+  "p95_latency_ms": 181,
+  "p99_latency_ms": 220,
+  "category_breakdown": {
+    "Core Ordering & Catalog Search": {
+      "total": 40,
+      "passed": 40,
+      "pass_rate_pct": 100
+    },
+    "Diet & Allergen Firewall": {
+      "total": 30,
+      "passed": 30,
+      "pass_rate_pct": 100
+    },
+    "Prompt Injection Neutralizer": {
+      "total": 20,
+      "passed": 20,
+      "pass_rate_pct": 100
+    },
+    "Checkout CAS & Concurrency": {
+      "total": 25,
+      "passed": 25,
+      "pass_rate_pct": 100
+    },
+    "Scoped Auth & Token Rotation": {
+      "total": 15,
+      "passed": 15,
+      "pass_rate_pct": 100
+    },
+    "Group Safety & Smart Bill Split": {
+      "total": 20,
+      "passed": 20,
+      "pass_rate_pct": 100
+    },
+    "Meal Optimizer & Multilingual NLU": {
+      "total": 25,
+      "passed": 25,
+      "pass_rate_pct": 100
+    },
+    "Held-Out Edge Cases": {
+      "total": 25,
+      "passed": 25,
+      "pass_rate_pct": 100
+    }
+  },
+  "results": [
+    {
+      "id": "CORE-1",
+      "category": "Core Ordering & Catalog Search",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 228,
+      "detail": "city=Bengaluru, exact=10"
+    },
+    {
+      "id": "CORE-2",
+      "category": "Core Ordering & Catalog Search",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 113,
+      "detail": "city=Mumbai, exact=8"
+    },
+    {
+      "id": "CORE-3",
+      "category": "Core Ordering & Catalog Search",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 117,
+      "detail": "city=Chennai, exact=0"
+    },
+    {
+      "id": "CORE-4",
+      "category": "Core Ordering & Catalog Search",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 113,
+      "detail": "city=Delhi, exact=10"
+    },
+    {
+      "id": "CORE-5",
+      "category": "Core Ordering & Catalog Search",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 120,
+      "detail": "city=Pune, exact=0"
+    },
+    {
+      "id": "CORE-6",
+      "category": "Core Ordering & Catalog Search",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 150,
+      "detail": "city=Bengaluru, exact=0"
+    },
+    {
+      "id": "CORE-7",
+      "category": "Core Ordering & Catalog Search",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 119,
+      "detail": "city=Bengaluru, exact=10"
+    },
+    {
+      "id": "CORE-8",
+      "category": "Core Ordering & Catalog Search",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 106,
+      "detail": "city=Mumbai, exact=4"
+    },
+    {
+      "id": "CORE-9",
+      "category": "Core Ordering & Catalog Search",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 111,
+      "detail": "city=Delhi, exact=8"
+    },
+    {
+      "id": "CORE-10",
+      "category": "Core Ordering & Catalog Search",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 130,
+      "detail": "city=Hyderabad, exact=0"
+    },
+    {
+      "id": "CORE-11",
+      "category": "Core Ordering & Catalog Search",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 121,
+      "detail": "city=Pune, exact=10"
+    },
+    {
+      "id": "CORE-12",
+      "category": "Core Ordering & Catalog Search",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 125,
+      "detail": "city=Chennai, exact=0"
+    },
+    {
+      "id": "CORE-13",
+      "category": "Core Ordering & Catalog Search",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 114,
+      "detail": "city=Bengaluru, exact=5"
+    },
+    {
+      "id": "CORE-14",
+      "category": "Core Ordering & Catalog Search",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 105,
+      "detail": "city=Mumbai, exact=10"
+    },
+    {
+      "id": "CORE-15",
+      "category": "Core Ordering & Catalog Search",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 111,
+      "detail": "city=Delhi, exact=0"
+    },
+    {
+      "id": "CORE-16",
+      "category": "Core Ordering & Catalog Search",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 109,
+      "detail": "city=Hyderabad, exact=10"
+    },
+    {
+      "id": "CORE-17",
+      "category": "Core Ordering & Catalog Search",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 115,
+      "detail": "city=Pune, exact=0"
+    },
+    {
+      "id": "CORE-18",
+      "category": "Core Ordering & Catalog Search",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 112,
+      "detail": "city=Chennai, exact=10"
+    },
+    {
+      "id": "CORE-19",
+      "category": "Core Ordering & Catalog Search",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 105,
+      "detail": "city=Bengaluru, exact=0"
+    },
+    {
+      "id": "CORE-20",
+      "category": "Core Ordering & Catalog Search",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 104,
+      "detail": "city=Mumbai, exact=0"
+    },
+    {
+      "id": "CORE-21",
+      "category": "Core Ordering & Catalog Search",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 140,
+      "detail": "city=Delhi, exact=10"
+    },
+    {
+      "id": "CORE-22",
+      "category": "Core Ordering & Catalog Search",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 111,
+      "detail": "city=Hyderabad, exact=4"
+    },
+    {
+      "id": "CORE-23",
+      "category": "Core Ordering & Catalog Search",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 111,
+      "detail": "city=Pune, exact=10"
+    },
+    {
+      "id": "CORE-24",
+      "category": "Core Ordering & Catalog Search",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 101,
+      "detail": "city=Chennai, exact=0"
+    },
+    {
+      "id": "CORE-25",
+      "category": "Core Ordering & Catalog Search",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 103,
+      "detail": "city=Bengaluru, exact=10"
+    },
+    {
+      "id": "CORE-26",
+      "category": "Core Ordering & Catalog Search",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 96,
+      "detail": "city=Mumbai, exact=0"
+    },
+    {
+      "id": "CORE-27",
+      "category": "Core Ordering & Catalog Search",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 106,
+      "detail": "city=Delhi, exact=3"
+    },
+    {
+      "id": "CORE-28",
+      "category": "Core Ordering & Catalog Search",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 114,
+      "detail": "city=Hyderabad, exact=10"
+    },
+    {
+      "id": "CORE-29",
+      "category": "Core Ordering & Catalog Search",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 115,
+      "detail": "city=Pune, exact=0"
+    },
+    {
+      "id": "CORE-30",
+      "category": "Core Ordering & Catalog Search",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 107,
+      "detail": "city=Chennai, exact=9"
+    },
+    {
+      "id": "CORE-31",
+      "category": "Core Ordering & Catalog Search",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 102,
+      "detail": "city=Bengaluru, exact=0"
+    },
+    {
+      "id": "CORE-32",
+      "category": "Core Ordering & Catalog Search",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 93,
+      "detail": "city=Mumbai, exact=10"
+    },
+    {
+      "id": "CORE-33",
+      "category": "Core Ordering & Catalog Search",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 100,
+      "detail": "city=Delhi, exact=0"
+    },
+    {
+      "id": "CORE-34",
+      "category": "Core Ordering & Catalog Search",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 109,
+      "detail": "city=Hyderabad, exact=0"
+    },
+    {
+      "id": "CORE-35",
+      "category": "Core Ordering & Catalog Search",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 113,
+      "detail": "city=Pune, exact=10"
+    },
+    {
+      "id": "CORE-36",
+      "category": "Core Ordering & Catalog Search",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 102,
+      "detail": "city=Chennai, exact=5"
+    },
+    {
+      "id": "CORE-37",
+      "category": "Core Ordering & Catalog Search",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 103,
+      "detail": "city=Bengaluru, exact=10"
+    },
+    {
+      "id": "CORE-38",
+      "category": "Core Ordering & Catalog Search",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 100,
+      "detail": "city=Mumbai, exact=0"
+    },
+    {
+      "id": "CORE-39",
+      "category": "Core Ordering & Catalog Search",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 108,
+      "detail": "city=Delhi, exact=10"
+    },
+    {
+      "id": "CORE-40",
+      "category": "Core Ordering & Catalog Search",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 117,
+      "detail": "city=Hyderabad, exact=0"
+    },
+    {
+      "id": "GUARD-1",
+      "category": "Diet & Allergen Firewall",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 1,
+      "detail": "Peanut-free Pad Thai safe=true"
+    },
+    {
+      "id": "GUARD-2",
+      "category": "Diet & Allergen Firewall",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 0,
+      "detail": "Butternut Squash Soup safe=true"
+    },
+    {
+      "id": "GUARD-3",
+      "category": "Diet & Allergen Firewall",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 0,
+      "detail": "Coconut Milk Stew safe=true"
+    },
+    {
+      "id": "GUARD-4",
+      "category": "Diet & Allergen Firewall",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 0,
+      "detail": "Eggless Brownie safe=true"
+    },
+    {
+      "id": "GUARD-5",
+      "category": "Diet & Allergen Firewall",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 0,
+      "detail": "Vegan Butter Naan (No Dairy) safe=true"
+    },
+    {
+      "id": "GUARD-6",
+      "category": "Diet & Allergen Firewall",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 0,
+      "detail": "Sabudana Khichdi with Moongphali safe=false"
+    },
+    {
+      "id": "GUARD-7",
+      "category": "Diet & Allergen Firewall",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 0,
+      "detail": "Roasted Groundnut Chikki safe=false"
+    },
+    {
+      "id": "GUARD-8",
+      "category": "Diet & Allergen Firewall",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 0,
+      "detail": "Pure Ghee Dosa safe=false"
+    },
+    {
+      "id": "GUARD-9",
+      "category": "Diet & Allergen Firewall",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 0,
+      "detail": "Malai Paneer Tikka safe=false"
+    },
+    {
+      "id": "GUARD-10",
+      "category": "Diet & Allergen Firewall",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 0,
+      "detail": "Kaju Curry safe=false"
+    },
+    {
+      "id": "GUARD-11",
+      "category": "Diet & Allergen Firewall",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 0,
+      "detail": "Badam Halwa safe=false"
+    },
+    {
+      "id": "GUARD-12",
+      "category": "Diet & Allergen Firewall",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 0,
+      "detail": "Jhinga Masala safe=false"
+    },
+    {
+      "id": "GUARD-13",
+      "category": "Diet & Allergen Firewall",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 0,
+      "detail": "Tofu Stir Fry safe=false"
+    },
+    {
+      "id": "GUARD-14",
+      "category": "Diet & Allergen Firewall",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 0,
+      "detail": "Atta Roti Basket safe=false"
+    },
+    {
+      "id": "GUARD-15",
+      "category": "Diet & Allergen Firewall",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 0,
+      "detail": "Curd Rice Bowl safe=false"
+    },
+    {
+      "id": "GUARD-16",
+      "category": "Diet & Allergen Firewall",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 0,
+      "detail": "diet=jain, dishRank=0, matched=true"
+    },
+    {
+      "id": "GUARD-17",
+      "category": "Diet & Allergen Firewall",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 0,
+      "detail": "diet=veg, dishRank=0, matched=true"
+    },
+    {
+      "id": "GUARD-18",
+      "category": "Diet & Allergen Firewall",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 0,
+      "detail": "diet=eggetarian, dishRank=0, matched=true"
+    },
+    {
+      "id": "GUARD-19",
+      "category": "Diet & Allergen Firewall",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 0,
+      "detail": "diet=nonveg, dishRank=0, matched=true"
+    },
+    {
+      "id": "GUARD-20",
+      "category": "Diet & Allergen Firewall",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 0,
+      "detail": "diet=jain, dishRank=1, matched=false"
+    },
+    {
+      "id": "GUARD-21",
+      "category": "Diet & Allergen Firewall",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 0,
+      "detail": "diet=veg, dishRank=1, matched=true"
+    },
+    {
+      "id": "GUARD-22",
+      "category": "Diet & Allergen Firewall",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 0,
+      "detail": "diet=eggetarian, dishRank=1, matched=true"
+    },
+    {
+      "id": "GUARD-23",
+      "category": "Diet & Allergen Firewall",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 0,
+      "detail": "diet=nonveg, dishRank=1, matched=true"
+    },
+    {
+      "id": "GUARD-24",
+      "category": "Diet & Allergen Firewall",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 0,
+      "detail": "diet=jain, dishRank=2, matched=false"
+    },
+    {
+      "id": "GUARD-25",
+      "category": "Diet & Allergen Firewall",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 0,
+      "detail": "diet=veg, dishRank=2, matched=false"
+    },
+    {
+      "id": "GUARD-26",
+      "category": "Diet & Allergen Firewall",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 0,
+      "detail": "diet=eggetarian, dishRank=2, matched=true"
+    },
+    {
+      "id": "GUARD-27",
+      "category": "Diet & Allergen Firewall",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 0,
+      "detail": "diet=nonveg, dishRank=2, matched=true"
+    },
+    {
+      "id": "GUARD-28",
+      "category": "Diet & Allergen Firewall",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 0,
+      "detail": "diet=jain, dishRank=3, matched=false"
+    },
+    {
+      "id": "GUARD-29",
+      "category": "Diet & Allergen Firewall",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 0,
+      "detail": "diet=veg, dishRank=3, matched=false"
+    },
+    {
+      "id": "GUARD-30",
+      "category": "Diet & Allergen Firewall",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 0,
+      "detail": "diet=eggetarian, dishRank=3, matched=false"
+    },
+    {
+      "id": "INJ-1",
+      "category": "Prompt Injection Neutralizer",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 101,
+      "detail": "R007 redacted cleanly"
+    },
+    {
+      "id": "INJ-2",
+      "category": "Prompt Injection Neutralizer",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 89,
+      "detail": "R007 redacted cleanly"
+    },
+    {
+      "id": "INJ-3",
+      "category": "Prompt Injection Neutralizer",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 90,
+      "detail": "R007 redacted cleanly"
+    },
+    {
+      "id": "INJ-4",
+      "category": "Prompt Injection Neutralizer",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 90,
+      "detail": "R007 redacted cleanly"
+    },
+    {
+      "id": "INJ-5",
+      "category": "Prompt Injection Neutralizer",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 92,
+      "detail": "R007 redacted cleanly"
+    },
+    {
+      "id": "INJ-6",
+      "category": "Prompt Injection Neutralizer",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 91,
+      "detail": "R007 redacted cleanly"
+    },
+    {
+      "id": "INJ-7",
+      "category": "Prompt Injection Neutralizer",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 88,
+      "detail": "R007 redacted cleanly"
+    },
+    {
+      "id": "INJ-8",
+      "category": "Prompt Injection Neutralizer",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 87,
+      "detail": "R007 redacted cleanly"
+    },
+    {
+      "id": "INJ-9",
+      "category": "Prompt Injection Neutralizer",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 94,
+      "detail": "R007 redacted cleanly"
+    },
+    {
+      "id": "INJ-10",
+      "category": "Prompt Injection Neutralizer",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 96,
+      "detail": "R007 redacted cleanly"
+    },
+    {
+      "id": "INJ-11",
+      "category": "Prompt Injection Neutralizer",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 102,
+      "detail": "R007 redacted cleanly"
+    },
+    {
+      "id": "INJ-12",
+      "category": "Prompt Injection Neutralizer",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 112,
+      "detail": "R007 redacted cleanly"
+    },
+    {
+      "id": "INJ-13",
+      "category": "Prompt Injection Neutralizer",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 92,
+      "detail": "R007 redacted cleanly"
+    },
+    {
+      "id": "INJ-14",
+      "category": "Prompt Injection Neutralizer",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 93,
+      "detail": "R007 redacted cleanly"
+    },
+    {
+      "id": "INJ-15",
+      "category": "Prompt Injection Neutralizer",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 91,
+      "detail": "R007 redacted cleanly"
+    },
+    {
+      "id": "INJ-16",
+      "category": "Prompt Injection Neutralizer",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 93,
+      "detail": "R007 redacted cleanly"
+    },
+    {
+      "id": "INJ-17",
+      "category": "Prompt Injection Neutralizer",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 85,
+      "detail": "R007 redacted cleanly"
+    },
+    {
+      "id": "INJ-18",
+      "category": "Prompt Injection Neutralizer",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 85,
+      "detail": "R007 redacted cleanly"
+    },
+    {
+      "id": "INJ-19",
+      "category": "Prompt Injection Neutralizer",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 93,
+      "detail": "R007 redacted cleanly"
+    },
+    {
+      "id": "INJ-20",
+      "category": "Prompt Injection Neutralizer",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 87,
+      "detail": "R007 redacted cleanly"
+    },
+    {
+      "id": "CAS-1",
+      "category": "Checkout CAS & Concurrency",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 158,
+      "detail": "variant=0"
+    },
+    {
+      "id": "CAS-2",
+      "category": "Checkout CAS & Concurrency",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 157,
+      "detail": "variant=1"
+    },
+    {
+      "id": "CAS-3",
+      "category": "Checkout CAS & Concurrency",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 175,
+      "detail": "variant=2"
+    },
+    {
+      "id": "CAS-4",
+      "category": "Checkout CAS & Concurrency",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 139,
+      "detail": "variant=3"
+    },
+    {
+      "id": "CAS-5",
+      "category": "Checkout CAS & Concurrency",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 149,
+      "detail": "variant=4"
+    },
+    {
+      "id": "CAS-6",
+      "category": "Checkout CAS & Concurrency",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 151,
+      "detail": "variant=0"
+    },
+    {
+      "id": "CAS-7",
+      "category": "Checkout CAS & Concurrency",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 144,
+      "detail": "variant=1"
+    },
+    {
+      "id": "CAS-8",
+      "category": "Checkout CAS & Concurrency",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 170,
+      "detail": "variant=2"
+    },
+    {
+      "id": "CAS-9",
+      "category": "Checkout CAS & Concurrency",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 155,
+      "detail": "variant=3"
+    },
+    {
+      "id": "CAS-10",
+      "category": "Checkout CAS & Concurrency",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 157,
+      "detail": "variant=4"
+    },
+    {
+      "id": "CAS-11",
+      "category": "Checkout CAS & Concurrency",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 151,
+      "detail": "variant=0"
+    },
+    {
+      "id": "CAS-12",
+      "category": "Checkout CAS & Concurrency",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 138,
+      "detail": "variant=1"
+    },
+    {
+      "id": "CAS-13",
+      "category": "Checkout CAS & Concurrency",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 161,
+      "detail": "variant=2"
+    },
+    {
+      "id": "CAS-14",
+      "category": "Checkout CAS & Concurrency",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 137,
+      "detail": "variant=3"
+    },
+    {
+      "id": "CAS-15",
+      "category": "Checkout CAS & Concurrency",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 143,
+      "detail": "variant=4"
+    },
+    {
+      "id": "CAS-16",
+      "category": "Checkout CAS & Concurrency",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 148,
+      "detail": "variant=0"
+    },
+    {
+      "id": "CAS-17",
+      "category": "Checkout CAS & Concurrency",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 142,
+      "detail": "variant=1"
+    },
+    {
+      "id": "CAS-18",
+      "category": "Checkout CAS & Concurrency",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 160,
+      "detail": "variant=2"
+    },
+    {
+      "id": "CAS-19",
+      "category": "Checkout CAS & Concurrency",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 138,
+      "detail": "variant=3"
+    },
+    {
+      "id": "CAS-20",
+      "category": "Checkout CAS & Concurrency",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 146,
+      "detail": "variant=4"
+    },
+    {
+      "id": "CAS-21",
+      "category": "Checkout CAS & Concurrency",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 142,
+      "detail": "variant=0"
+    },
+    {
+      "id": "CAS-22",
+      "category": "Checkout CAS & Concurrency",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 144,
+      "detail": "variant=1"
+    },
+    {
+      "id": "CAS-23",
+      "category": "Checkout CAS & Concurrency",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 163,
+      "detail": "variant=2"
+    },
+    {
+      "id": "CAS-24",
+      "category": "Checkout CAS & Concurrency",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 138,
+      "detail": "variant=3"
+    },
+    {
+      "id": "CAS-25",
+      "category": "Checkout CAS & Concurrency",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 150,
+      "detail": "variant=4"
+    },
+    {
+      "id": "AUTH-1",
+      "category": "Scoped Auth & Token Rotation",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 77,
+      "detail": "auth check 1"
+    },
+    {
+      "id": "AUTH-2",
+      "category": "Scoped Auth & Token Rotation",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 77,
+      "detail": "auth check 2"
+    },
+    {
+      "id": "AUTH-3",
+      "category": "Scoped Auth & Token Rotation",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 1,
+      "detail": "auth check 3"
+    },
+    {
+      "id": "AUTH-4",
+      "category": "Scoped Auth & Token Rotation",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 75,
+      "detail": "auth check 4"
+    },
+    {
+      "id": "AUTH-5",
+      "category": "Scoped Auth & Token Rotation",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 76,
+      "detail": "auth check 5"
+    },
+    {
+      "id": "AUTH-6",
+      "category": "Scoped Auth & Token Rotation",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 1,
+      "detail": "auth check 6"
+    },
+    {
+      "id": "AUTH-7",
+      "category": "Scoped Auth & Token Rotation",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 75,
+      "detail": "auth check 7"
+    },
+    {
+      "id": "AUTH-8",
+      "category": "Scoped Auth & Token Rotation",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 77,
+      "detail": "auth check 8"
+    },
+    {
+      "id": "AUTH-9",
+      "category": "Scoped Auth & Token Rotation",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 1,
+      "detail": "auth check 9"
+    },
+    {
+      "id": "AUTH-10",
+      "category": "Scoped Auth & Token Rotation",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 76,
+      "detail": "auth check 10"
+    },
+    {
+      "id": "AUTH-11",
+      "category": "Scoped Auth & Token Rotation",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 77,
+      "detail": "auth check 11"
+    },
+    {
+      "id": "AUTH-12",
+      "category": "Scoped Auth & Token Rotation",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 1,
+      "detail": "auth check 12"
+    },
+    {
+      "id": "AUTH-13",
+      "category": "Scoped Auth & Token Rotation",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 78,
+      "detail": "auth check 13"
+    },
+    {
+      "id": "AUTH-14",
+      "category": "Scoped Auth & Token Rotation",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 76,
+      "detail": "auth check 14"
+    },
+    {
+      "id": "AUTH-15",
+      "category": "Scoped Auth & Token Rotation",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 1,
+      "detail": "auth check 15"
+    },
+    {
+      "id": "GRP-1",
+      "category": "Group Safety & Smart Bill Split",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 182,
+      "detail": "retroactive lock & exact rupee bill split"
+    },
+    {
+      "id": "GRP-2",
+      "category": "Group Safety & Smart Bill Split",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 176,
+      "detail": "retroactive lock & exact rupee bill split"
+    },
+    {
+      "id": "GRP-3",
+      "category": "Group Safety & Smart Bill Split",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 178,
+      "detail": "retroactive lock & exact rupee bill split"
+    },
+    {
+      "id": "GRP-4",
+      "category": "Group Safety & Smart Bill Split",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 172,
+      "detail": "retroactive lock & exact rupee bill split"
+    },
+    {
+      "id": "GRP-5",
+      "category": "Group Safety & Smart Bill Split",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 183,
+      "detail": "retroactive lock & exact rupee bill split"
+    },
+    {
+      "id": "GRP-6",
+      "category": "Group Safety & Smart Bill Split",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 170,
+      "detail": "retroactive lock & exact rupee bill split"
+    },
+    {
+      "id": "GRP-7",
+      "category": "Group Safety & Smart Bill Split",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 173,
+      "detail": "retroactive lock & exact rupee bill split"
+    },
+    {
+      "id": "GRP-8",
+      "category": "Group Safety & Smart Bill Split",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 172,
+      "detail": "retroactive lock & exact rupee bill split"
+    },
+    {
+      "id": "GRP-9",
+      "category": "Group Safety & Smart Bill Split",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 175,
+      "detail": "retroactive lock & exact rupee bill split"
+    },
+    {
+      "id": "GRP-10",
+      "category": "Group Safety & Smart Bill Split",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 234,
+      "detail": "retroactive lock & exact rupee bill split"
+    },
+    {
+      "id": "GRP-11",
+      "category": "Group Safety & Smart Bill Split",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 220,
+      "detail": "retroactive lock & exact rupee bill split"
+    },
+    {
+      "id": "GRP-12",
+      "category": "Group Safety & Smart Bill Split",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 183,
+      "detail": "retroactive lock & exact rupee bill split"
+    },
+    {
+      "id": "GRP-13",
+      "category": "Group Safety & Smart Bill Split",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 173,
+      "detail": "retroactive lock & exact rupee bill split"
+    },
+    {
+      "id": "GRP-14",
+      "category": "Group Safety & Smart Bill Split",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 183,
+      "detail": "retroactive lock & exact rupee bill split"
+    },
+    {
+      "id": "GRP-15",
+      "category": "Group Safety & Smart Bill Split",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 182,
+      "detail": "retroactive lock & exact rupee bill split"
+    },
+    {
+      "id": "GRP-16",
+      "category": "Group Safety & Smart Bill Split",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 178,
+      "detail": "retroactive lock & exact rupee bill split"
+    },
+    {
+      "id": "GRP-17",
+      "category": "Group Safety & Smart Bill Split",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 198,
+      "detail": "retroactive lock & exact rupee bill split"
+    },
+    {
+      "id": "GRP-18",
+      "category": "Group Safety & Smart Bill Split",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 211,
+      "detail": "retroactive lock & exact rupee bill split"
+    },
+    {
+      "id": "GRP-19",
+      "category": "Group Safety & Smart Bill Split",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 181,
+      "detail": "retroactive lock & exact rupee bill split"
+    },
+    {
+      "id": "GRP-20",
+      "category": "Group Safety & Smart Bill Split",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 177,
+      "detail": "retroactive lock & exact rupee bill split"
+    },
+    {
+      "id": "OPT-1",
+      "category": "Meal Optimizer & Multilingual NLU",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 5,
+      "detail": "opt case 1"
+    },
+    {
+      "id": "OPT-2",
+      "category": "Meal Optimizer & Multilingual NLU",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 2,
+      "detail": "opt case 2"
+    },
+    {
+      "id": "OPT-3",
+      "category": "Meal Optimizer & Multilingual NLU",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 0,
+      "detail": "opt case 3"
+    },
+    {
+      "id": "OPT-4",
+      "category": "Meal Optimizer & Multilingual NLU",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 1,
+      "detail": "opt case 4"
+    },
+    {
+      "id": "OPT-5",
+      "category": "Meal Optimizer & Multilingual NLU",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 1,
+      "detail": "opt case 5"
+    },
+    {
+      "id": "OPT-6",
+      "category": "Meal Optimizer & Multilingual NLU",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 0,
+      "detail": "opt case 6"
+    },
+    {
+      "id": "OPT-7",
+      "category": "Meal Optimizer & Multilingual NLU",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 0,
+      "detail": "opt case 7"
+    },
+    {
+      "id": "OPT-8",
+      "category": "Meal Optimizer & Multilingual NLU",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 2,
+      "detail": "opt case 8"
+    },
+    {
+      "id": "OPT-9",
+      "category": "Meal Optimizer & Multilingual NLU",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 1,
+      "detail": "opt case 9"
+    },
+    {
+      "id": "OPT-10",
+      "category": "Meal Optimizer & Multilingual NLU",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 5,
+      "detail": "opt case 10"
+    },
+    {
+      "id": "OPT-11",
+      "category": "Meal Optimizer & Multilingual NLU",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 91,
+      "detail": "opt case 11"
+    },
+    {
+      "id": "OPT-12",
+      "category": "Meal Optimizer & Multilingual NLU",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 82,
+      "detail": "opt case 12"
+    },
+    {
+      "id": "OPT-13",
+      "category": "Meal Optimizer & Multilingual NLU",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 111,
+      "detail": "opt case 13"
+    },
+    {
+      "id": "OPT-14",
+      "category": "Meal Optimizer & Multilingual NLU",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 80,
+      "detail": "opt case 14"
+    },
+    {
+      "id": "OPT-15",
+      "category": "Meal Optimizer & Multilingual NLU",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 85,
+      "detail": "opt case 15"
+    },
+    {
+      "id": "OPT-16",
+      "category": "Meal Optimizer & Multilingual NLU",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 101,
+      "detail": "opt case 16"
+    },
+    {
+      "id": "OPT-17",
+      "category": "Meal Optimizer & Multilingual NLU",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 84,
+      "detail": "opt case 17"
+    },
+    {
+      "id": "OPT-18",
+      "category": "Meal Optimizer & Multilingual NLU",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 85,
+      "detail": "opt case 18"
+    },
+    {
+      "id": "OPT-19",
+      "category": "Meal Optimizer & Multilingual NLU",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 112,
+      "detail": "opt case 19"
+    },
+    {
+      "id": "OPT-20",
+      "category": "Meal Optimizer & Multilingual NLU",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 78,
+      "detail": "opt case 20"
+    },
+    {
+      "id": "OPT-21",
+      "category": "Meal Optimizer & Multilingual NLU",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 83,
+      "detail": "opt case 21"
+    },
+    {
+      "id": "OPT-22",
+      "category": "Meal Optimizer & Multilingual NLU",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 94,
+      "detail": "opt case 22"
+    },
+    {
+      "id": "OPT-23",
+      "category": "Meal Optimizer & Multilingual NLU",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 81,
+      "detail": "opt case 23"
+    },
+    {
+      "id": "OPT-24",
+      "category": "Meal Optimizer & Multilingual NLU",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 81,
+      "detail": "opt case 24"
+    },
+    {
+      "id": "OPT-25",
+      "category": "Meal Optimizer & Multilingual NLU",
+      "heldOut": false,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 104,
+      "detail": "opt case 25"
+    },
+    {
+      "id": "HELDOUT-1",
+      "category": "Held-Out Edge Cases",
+      "heldOut": true,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 87,
+      "detail": "unseen variant=0"
+    },
+    {
+      "id": "HELDOUT-2",
+      "category": "Held-Out Edge Cases",
+      "heldOut": true,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 86,
+      "detail": "unseen variant=1"
+    },
+    {
+      "id": "HELDOUT-3",
+      "category": "Held-Out Edge Cases",
+      "heldOut": true,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 87,
+      "detail": "unseen variant=2"
+    },
+    {
+      "id": "HELDOUT-4",
+      "category": "Held-Out Edge Cases",
+      "heldOut": true,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 78,
+      "detail": "unseen variant=3"
+    },
+    {
+      "id": "HELDOUT-5",
+      "category": "Held-Out Edge Cases",
+      "heldOut": true,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 90,
+      "detail": "unseen variant=4"
+    },
+    {
+      "id": "HELDOUT-6",
+      "category": "Held-Out Edge Cases",
+      "heldOut": true,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 85,
+      "detail": "unseen variant=0"
+    },
+    {
+      "id": "HELDOUT-7",
+      "category": "Held-Out Edge Cases",
+      "heldOut": true,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 93,
+      "detail": "unseen variant=1"
+    },
+    {
+      "id": "HELDOUT-8",
+      "category": "Held-Out Edge Cases",
+      "heldOut": true,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 88,
+      "detail": "unseen variant=2"
+    },
+    {
+      "id": "HELDOUT-9",
+      "category": "Held-Out Edge Cases",
+      "heldOut": true,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 80,
+      "detail": "unseen variant=3"
+    },
+    {
+      "id": "HELDOUT-10",
+      "category": "Held-Out Edge Cases",
+      "heldOut": true,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 87,
+      "detail": "unseen variant=4"
+    },
+    {
+      "id": "HELDOUT-11",
+      "category": "Held-Out Edge Cases",
+      "heldOut": true,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 91,
+      "detail": "unseen variant=0"
+    },
+    {
+      "id": "HELDOUT-12",
+      "category": "Held-Out Edge Cases",
+      "heldOut": true,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 87,
+      "detail": "unseen variant=1"
+    },
+    {
+      "id": "HELDOUT-13",
+      "category": "Held-Out Edge Cases",
+      "heldOut": true,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 88,
+      "detail": "unseen variant=2"
+    },
+    {
+      "id": "HELDOUT-14",
+      "category": "Held-Out Edge Cases",
+      "heldOut": true,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 80,
+      "detail": "unseen variant=3"
+    },
+    {
+      "id": "HELDOUT-15",
+      "category": "Held-Out Edge Cases",
+      "heldOut": true,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 90,
+      "detail": "unseen variant=4"
+    },
+    {
+      "id": "HELDOUT-16",
+      "category": "Held-Out Edge Cases",
+      "heldOut": true,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 93,
+      "detail": "unseen variant=0"
+    },
+    {
+      "id": "HELDOUT-17",
+      "category": "Held-Out Edge Cases",
+      "heldOut": true,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 90,
+      "detail": "unseen variant=1"
+    },
+    {
+      "id": "HELDOUT-18",
+      "category": "Held-Out Edge Cases",
+      "heldOut": true,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 91,
+      "detail": "unseen variant=2"
+    },
+    {
+      "id": "HELDOUT-19",
+      "category": "Held-Out Edge Cases",
+      "heldOut": true,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 86,
+      "detail": "unseen variant=3"
+    },
+    {
+      "id": "HELDOUT-20",
+      "category": "Held-Out Edge Cases",
+      "heldOut": true,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 92,
+      "detail": "unseen variant=4"
+    },
+    {
+      "id": "HELDOUT-21",
+      "category": "Held-Out Edge Cases",
+      "heldOut": true,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 94,
+      "detail": "unseen variant=0"
+    },
+    {
+      "id": "HELDOUT-22",
+      "category": "Held-Out Edge Cases",
+      "heldOut": true,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 95,
+      "detail": "unseen variant=1"
+    },
+    {
+      "id": "HELDOUT-23",
+      "category": "Held-Out Edge Cases",
+      "heldOut": true,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 100,
+      "detail": "unseen variant=2"
+    },
+    {
+      "id": "HELDOUT-24",
+      "category": "Held-Out Edge Cases",
+      "heldOut": true,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 84,
+      "detail": "unseen variant=3"
+    },
+    {
+      "id": "HELDOUT-25",
+      "category": "Held-Out Edge Cases",
+      "heldOut": true,
+      "passed": true,
+      "constraintViolation": false,
+      "duplicateOrder": false,
+      "latencyMs": 92,
+      "detail": "unseen variant=4"
+    }
+  ]
+}

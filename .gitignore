@@ -1,0 +1,11 @@
+node_modules/
+.next/
+.env
+.env.local
+.pgdata/
+*.log
+coverage/
+dist/
+data/*.zip
+tsconfig.tsbuildinfo
+*.zip

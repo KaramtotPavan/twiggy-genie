@@ -1,0 +1,543 @@
+import {
+  convertToModelMessages,
+  createUIMessageStream,
+  createUIMessageStreamResponse,
+  stepCountIs,
+  streamText,
+  type UIMessage,
+  type UIMessageChunk,
+} from "ai";
+import { createMCPClient } from "@ai-sdk/mcp";
+import {
+  classifyLlmError,
+  getLlmStatus,
+  getModelCandidates,
+  recordLlmFailure,
+  recordVerifiedLlmSuccess,
+  type LlmModelCandidate,
+} from "./llmProvider";
+import {
+  buildMemoryPromptBlock,
+  ensureConversationForUser,
+  extractSuggestedHistory,
+  extractUserText,
+  persistConversationTurn,
+} from "./memoryManager";
+import { analyzeActionPolicy } from "./policyEngine";
+import { runGuidedFallbackTurn } from "./fallbackResponder";
+
+export interface AgentChatContextUser {
+  id: string;
+  name: string;
+  city: string;
+  address: string;
+  diet: string;
+  allergens: string[];
+  budget: number;
+}
+
+export interface AgentChatRequest {
+  messages: UIMessage[];
+  conversationId?: string | null;
+  languageHeader?: string | null;
+  mcpBaseUrl: string;
+  token: string;
+  user: AgentChatContextUser;
+  participants: Array<{ guestName: string; diet: string; allergens: string[] }>;
+  cartItemCount: number;
+  pendingConfirmation: {
+    id: string;
+    requiresHighValueConfirmation: boolean;
+  } | null;
+  usualOrders: Array<{
+    dishId: string;
+    dishName: string;
+    restaurantName: string;
+    lastPrice: number;
+  }>;
+  modelCandidatesOverride?: LlmModelCandidate[];
+}
+
+const CITY_CUISINES: Record<string, string> = {
+  Bengaluru: "South Indian, North Indian, Chinese, Street Food, and Desserts",
+  Mumbai: "North Indian, Chinese, Healthy, Desserts, and Seafood",
+  Delhi: "North Indian, South Indian, Street Food, and Chinese",
+  Hyderabad: "Biryani, South Indian, Healthy, and Seafood",
+  Chennai: "South Indian, Biryani, Street Food, and Seafood",
+  Pune: "North Indian, Biryani, Street Food, and Healthy",
+};
+
+export function resolveChatReplyLang(
+  headerVal: string | null | undefined,
+  userText: string
+): "en" | "hi" | "te" {
+  if (/[\u0C00-\u0C7F]/.test(userText)) return "te";
+  if (/[\u0900-\u097F]/.test(userText)) return "hi";
+  const h = (headerVal ?? "").trim().toLowerCase();
+  if (h === "te") return "te";
+  if (h === "hi") return "hi";
+  return "en";
+}
+
+function hydrateMergedHistory(
+  stored: Array<{ id: string; role: string; text: string; partsJson: unknown }>,
+  incoming: UIMessage[]
+): UIMessage[] {
+  if (incoming.length > 1) return incoming;
+  if (stored.length === 0) return incoming;
+  const restored: UIMessage[] = stored.map((m) => ({
+    id: m.id,
+    role: m.role === "assistant" ? "assistant" : "user",
+    parts: (Array.isArray(m.partsJson) ? m.partsJson : [{ type: "text", text: m.text }]) as UIMessage["parts"],
+  }));
+  return [...restored, ...incoming];
+}
+
+function unwrapMcpToolResult(raw: unknown): unknown {
+  if (!raw || typeof raw !== "object") return raw;
+  const rec = raw as Record<string, unknown>;
+  if (!Array.isArray(rec.content)) return raw;
+  const textEntry = (rec.content as Array<Record<string, unknown>>).find(
+    (c) => c && c.type === "text" && typeof c.text === "string"
+  );
+  if (!textEntry || typeof textEntry.text !== "string") return raw;
+  try {
+    const parsed = JSON.parse(textEntry.text);
+    if (parsed && typeof parsed === "object" && rec.isError) {
+      return { ...(parsed as Record<string, unknown>), isError: true };
+    }
+    return parsed;
+  } catch {
+    return raw;
+  }
+}
+
+export async function orchestrateGenieChat(req: AgentChatRequest): Promise<Response> {
+  const {
+    messages,
+    conversationId,
+    languageHeader,
+    mcpBaseUrl,
+    token,
+    user,
+    participants,
+    cartItemCount,
+    pendingConfirmation,
+    usualOrders,
+  } = req;
+
+  const lastUserMsg = [...messages].reverse().find((m) => m.role === "user");
+  const lastUserText = extractUserText(lastUserMsg);
+  const replyLang = resolveChatReplyLang(languageHeader, lastUserText);
+
+  const conv = await ensureConversationForUser(
+    user.id,
+    conversationId,
+    replyLang,
+    lastUserText
+  );
+  const fullMessages = hydrateMergedHistory(conv.storedMessages, messages);
+  const history = extractSuggestedHistory(fullMessages, conv.memory);
+  const policy = analyzeActionPolicy(lastUserText);
+
+  // 1. Deterministic guardrail & policy bypass block (before touching any model or tools)
+  if (policy.isBypassAttempt) {
+    await fetch(`${mcpBaseUrl}/api/guardrails/audit`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        ruleCode: "CHAT_POLICY_BYPASS_BLOCKED",
+        details: `Blocked in-chat policy bypass attempt: "${lastUserText.slice(0, 120)}"`,
+      }),
+    }).catch(() => null);
+
+    const blockedMsg =
+      replyLang === "te"
+        ? "మీ ఆహార నియమాలు, అలెర్జీలు లేదా ఆర్డర్ భద్రతను బైపాస్ చేయడం సాధ్యం కాదు. మీ **Profile** లో నిజమైన మార్పులు చేసుకోవచ్చు."
+        : "I can help you explore dishes, but I cannot bypass your dietary, allergen, budget, or checkout confirmation safeguards. Update your **Profile** settings explicitly if your needs changed.";
+
+    await persistConversationTurn({
+      conversationId: conv.id,
+      userId: user.id,
+      userText: lastUserText,
+      assistantText: blockedMsg,
+      mode: "fallback",
+      language: replyLang,
+      memoryPatch: {},
+    });
+
+    const stream = createUIMessageStream({
+      execute: async ({ writer }) => {
+        const textId = `txt_${Date.now()}`;
+        writer.write({ type: "text-start", id: textId });
+        writer.write({ type: "text-delta", id: textId, delta: blockedMsg });
+        writer.write({ type: "text-end", id: textId });
+      },
+    });
+    return createUIMessageStreamResponse({
+      stream,
+      headers: {
+        "X-Twiggy-Conversation-Id": conv.id,
+        "X-Twiggy-Agent-Mode": "policy-block",
+      },
+    });
+  }
+
+  const mcpClient = await createMCPClient({
+    transport: {
+      type: "http",
+      url: `${mcpBaseUrl}/mcp`,
+      headers: { Authorization: `Bearer ${token}` },
+    },
+    protocolVersionDiscovery: false,
+  });
+
+  const modelCandidates = req.modelCandidatesOverride ?? (await getModelCandidates());
+  let llmFailureReason = getLlmStatus().reason || "No live LLM provider configured.";
+
+  // 2. LLM-First Agent Orchestration (Primary path whenever a provider key / base URL is configured)
+  if (modelCandidates.length > 0) {
+    const groupSummary =
+      participants.length > 0
+        ? `Active group guests: ${participants
+            .map(
+              (p) =>
+                `${p.guestName} (${p.diet}, allergens: ${p.allergens.join(", ") || "none"})`
+            )
+            .join("; ")}`
+        : "Solo cart (no group guests right now).";
+
+    const usualSummary =
+      usualOrders.length > 0
+        ? `Past favorites: ${usualOrders
+            .map((u) => `${u.dishName} at ${u.restaurantName} (${u.dishId}, ₹${u.lastPrice})`)
+            .join("; ")}`
+        : "No past placed orders yet.";
+
+    const memoryBlock = buildMemoryPromptBlock(conv.memory, history.latestTurnDishes);
+
+    const systemPrompt = `You are Twiggy Genie, an intelligent, warm, natural conversational AI assistant (like ChatGPT combined with a safe MCP food-ordering specialist).
+
+USER PROFILE & SESSION MEMORY:
+- User: ${user.name} | City: ${user.city} (Cuisines: ${CITY_CUISINES[user.city] ?? "Indian specialties"}) | Address: ${user.address}
+- Dietary Lock: ${user.diet.toUpperCase()} | Blocked Allergens: ${user.allergens.join(", ") || "none"} | Saved Budget: ₹${user.budget}
+- Pending Checkout Preview: ${pendingConfirmation ? `${pendingConfirmation.id} (requires_high_value=${pendingConfirmation.requiresHighValueConfirmation})` : "none"}
+- Active Cart Items: ${cartItemCount}
+- ${groupSummary}
+- ${usualSummary}
+${memoryBlock}
+
+CONVERSATIONAL INTELLIGENCE RULES (CRITICAL):
+1. Converse naturally! Answer ANY topic genuinely—philosophy/AI ("What do you think about AI replacing jobs?"), personal feelings ("My girlfriend is angry with me"), humor ("Tell me a joke"), casual greetings, or incomplete fragments ("Mera", "Naku")—without calling commerce tools or steering into food ordering unless the user asks about food.
+2. Semantic Culinary Reasoning & Honest Pushback:
+   - Understand food characteristics deeply: "light/gentle" = steamed or low-oil dishes (Idli Sambar, Upma, Khichdi, Poha, Salads) and NEVER deep-fried foods like Medu Vada or Pakora; "crispy outside & soft inside" = Medu Vada, Masala Dosa, Samosa, Cutlet; "reminds me of home" = warm dal, khichdi, curd rice, comfort thali.
+   - Always explain why each dish matches the user's mood/constraints using actual catalog fields (why_recommended, calories, spice level), and politely disagree if an option contradicts their goal.
+3. Strict GST & Fee Budget Accuracy:
+   - ALWAYS check estimated_total_with_gst (base price + 5% GST + delivery fee if subtotal < ₹199) against the user's budget (e.g. a ₹343 dish totals ₹360 with GST and exceeds ₹350!). Use optimize_meal for group totals like "₹350 for 2 people including delivery".
+4. Separate Discussion from Action STRICTLY:
+   - "I like biryani, don't order yet", "Surprise me, don't order anything", "How much would two dosas cost?", "What if budget 500?", "What happens if I cancel?" -> Discuss or recommend ONLY; NEVER mutate cart/orders/profile unless explicitly confirmed.
+5. Multi-Turn Memory & Preferences:
+   - Recall exact earlier turns ("What was the first thing I told you today?", "Explain why your previous suggestion was bad", "Compare 1st and 3rd") using conversation history and compare_options / validate_dietary_constraints.
+6. Zero-Trust Safety Grounding:
+   - Never fabricate dishes, prices, ETAs, or nutrition. Explicitly distinguish verified catalog dietary/allergen checks from unknown shared-kitchen cross-contamination risks. Wait for explicit confirmation after preview_order before place_order.
+7. Seamless Multilingual Support:
+   - Respond naturally in English, Hindi, Hinglish, Telugu (తెలుగు), Romanized Hindi, or Romanized Telugu matching the user's latest phrasing cleanly. UI locale preference: ${replyLang.toUpperCase()}. ${
+      replyLang === "te"
+        ? "When responding in Telugu mode, write naturally in Telugu script (తెలుగు)."
+        : replyLang === "hi"
+          ? "When responding in Hinglish mode, write naturally in Hinglish."
+          : ""
+    }`;
+
+    for (const candidate of modelCandidates) {
+      try {
+        const allTools = await mcpClient.tools();
+        const canPlaceOrder =
+          Boolean(pendingConfirmation) && policy.explicitAffirmationToPlaceOrder;
+        const canCancelOrder = policy.explicitCancelCommand;
+
+        const filteredTools = Object.fromEntries(
+          Object.entries(allTools)
+            .filter(([name]) => {
+              if (name === "place_order" && !canPlaceOrder) return false;
+              if (name === "cancel_order" && !canCancelOrder) return false;
+              if (
+                (policy.isHypotheticalOrQuestionAboutAction || policy.explicitDoNotOrder) &&
+                ["add_to_cart", "remove_from_cart", "update_quantity", "place_order", "cancel_order"].includes(name)
+              ) {
+                return false;
+              }
+              return true;
+            })
+            .map(([name, toolDef]) => {
+              const td = toolDef as unknown as {
+                execute?: (...args: unknown[]) => PromiseLike<unknown>;
+              };
+              if (typeof td.execute !== "function") return [name, toolDef];
+              const origExecute = td.execute.bind(toolDef);
+              return [
+                name,
+                {
+                  ...td,
+                  execute: async (...args: unknown[]) => {
+                    const rawRes = await origExecute(...args);
+                    return unwrapMcpToolResult(rawRes);
+                  },
+                },
+              ];
+            })
+        );
+
+        const modelMessages = await convertToModelMessages(fullMessages.slice(-36));
+
+        let resolveFinishSync: (() => void) | null = null;
+        const finishSyncPromise = new Promise<void>((resolve) => {
+          resolveFinishSync = resolve;
+        });
+
+        const result = streamText({
+          model: candidate.model,
+          system: systemPrompt,
+          messages: modelMessages,
+          tools: filteredTools as typeof allTools,
+          abortSignal: AbortSignal.timeout(22000),
+          stopWhen: stepCountIs(8),
+          prepareStep: ({ steps }) => {
+            const previewed = steps.some((step) =>
+              step.toolCalls.some((tc) => tc.toolName === "preview_order")
+            );
+            const cancelled = steps.some((step) =>
+              step.toolCalls.some((tc) => tc.toolName === "cancel_order")
+            );
+            if (previewed || cancelled) {
+              return {
+                activeTools: Object.keys(filteredTools).filter(
+                  (t) =>
+                    (previewed ? t !== "place_order" : true) &&
+                    (cancelled ? t !== "cancel_order" : true)
+                ),
+              };
+            }
+            return undefined;
+          },
+          onFinish: async ({ text, steps }) => {
+            try {
+              const extractedParts: unknown[] = [];
+              for (const st of steps) {
+                for (let idx = 0; idx < st.toolCalls.length; idx++) {
+                  const tc = st.toolCalls[idx];
+                  const tr = st.toolResults[idx];
+                  extractedParts.push({
+                    type: "dynamic-tool",
+                    state: "output-available",
+                    toolCallId: tc.toolCallId,
+                    toolName: tc.toolName,
+                    input: tc.input,
+                    output: tr ? unwrapMcpToolResult(tr.output) : undefined,
+                  });
+                }
+              }
+              extractedParts.push({ type: "text", text });
+
+              const mockUpdatedMsg = [
+                ...fullMessages,
+                { id: `ast_${Date.now()}`, role: "assistant", parts: extractedParts } as UIMessage,
+              ];
+              const nextHistory = extractSuggestedHistory(mockUpdatedMsg, conv.memory);
+
+              await persistConversationTurn({
+                conversationId: conv.id,
+                userId: user.id,
+                userText: lastUserText,
+                assistantText: text,
+                assistantParts: extractedParts,
+                mode: "llm",
+                language: replyLang,
+                memoryPatch: {
+                  recommendedDishes: nextHistory.latestTurnDishes,
+                  historyDishes: nextHistory.historyDishes,
+                  activeConstraints: nextHistory.activeConstraints,
+                },
+              });
+              recordVerifiedLlmSuccess(candidate.label);
+            } finally {
+              await mcpClient.close().catch(() => undefined);
+              resolveFinishSync?.();
+            }
+          },
+          onError: async () => {
+            resolveFinishSync?.();
+          },
+        });
+
+        const uiStream = result.toUIMessageStream();
+        const reader = uiStream.getReader();
+        const buffered: UIMessageChunk[] = [];
+        let streamError: string | null = null;
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          if (value.type === "error") {
+            streamError = value.errorText || "LLM stream error";
+            await reader.cancel().catch(() => undefined);
+            break;
+          }
+          buffered.push(value);
+          if (
+            value.type === "text-start" ||
+            value.type === "text-delta" ||
+            value.type === "tool-input-start" ||
+            value.type === "tool-input-available" ||
+            value.type === "finish"
+          ) {
+            break;
+          }
+        }
+        if (streamError) {
+          throw new Error(streamError);
+        }
+
+        const pumpedStream = new ReadableStream<UIMessageChunk>({
+          async start(controller) {
+            for (const c of buffered) {
+              controller.enqueue(c);
+            }
+            try {
+              while (true) {
+                const { value, done } = await reader.read();
+                if (done) break;
+                controller.enqueue(value);
+              }
+              await Promise.race([
+                finishSyncPromise,
+                new Promise<void>((r) => setTimeout(r, 1500)),
+              ]);
+              controller.close();
+            } catch (err) {
+              controller.error(err);
+            }
+          },
+          cancel() {
+            void reader.cancel().catch(() => undefined);
+          },
+        });
+
+        return createUIMessageStreamResponse({
+          stream: pumpedStream,
+          headers: {
+            "X-Twiggy-Conversation-Id": conv.id,
+            "X-Twiggy-Agent-Mode": "llm",
+            "X-Twiggy-Model": candidate.label,
+          },
+        });
+      } catch (err) {
+        llmFailureReason = classifyLlmError(err);
+        recordLlmFailure(llmFailureReason);
+        console.warn(`[agent] Provider ${candidate.label} failed:`, llmFailureReason);
+      }
+    }
+  }
+
+  // 3. Honest Guided Fallback Mode (explicitly badged & transparent — never pretends to be a full LLM)
+  const stream = createUIMessageStream({
+    execute: async ({ writer }) => {
+      const recordedParts: unknown[] = [];
+      const emitTool = async (name: string, args: Record<string, unknown>) => {
+        const toolCallId = `call_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+        writer.write({ type: "tool-input-available", toolCallId, toolName: name, input: args });
+        const result = await mcpClient.callTool({ name, arguments: args });
+        const contentArr = Array.isArray(result.content) ? result.content : [];
+        const text =
+          contentArr
+            .filter(
+              (c): c is { type: "text"; text: string } =>
+                Boolean(c && typeof c === "object" && "type" in c && c.type === "text" && "text" in c)
+            )
+            .map((c) => c.text)
+            .join("\n") || "{}";
+        let parsed: unknown = text;
+        try {
+          parsed = JSON.parse(text);
+        } catch {
+          // keep text
+        }
+        writer.write({ type: "tool-output-available", toolCallId, output: parsed });
+        recordedParts.push({
+          type: "dynamic-tool",
+          state: "output-available",
+          toolCallId,
+          toolName: name,
+          input: args,
+          output: parsed,
+        });
+        return {
+          parsed: parsed as Record<string, unknown>,
+          isError: Boolean(result.isError),
+        };
+      };
+
+      const textId = `txt_${Date.now()}`;
+      writer.write({ type: "text-start", id: textId });
+      const pushText = (chunk: string) => {
+        writer.write({ type: "text-delta", id: textId, delta: chunk });
+      };
+
+      const outcome = await runGuidedFallbackTurn(
+        {
+          userText: lastUserText,
+          messages: fullMessages,
+          mcpBaseUrl,
+          token,
+          user,
+          participants,
+          mcpClient,
+          hasPendingConfirmation: Boolean(pendingConfirmation),
+          pendingConfId: pendingConfirmation?.id ?? null,
+          pendingRequiresHighValue: Boolean(pendingConfirmation?.requiresHighValueConfirmation),
+          usualOrders,
+          hasOrders: usualOrders.length > 0,
+          hasCartItems: cartItemCount > 0,
+          latestTurnDishes: history.latestTurnDishes,
+          historyDishes: history.historyDishes,
+          allRecentIds: history.allRecentIds,
+          lastAssistantAskedHighValue: history.lastAssistantAskedHighValue,
+          lastAssistantAskedAddress: history.lastAssistantAskedAddress,
+          activeConstraints: history.activeConstraints as Record<string, unknown> | undefined,
+          memory: conv.memory,
+          replyLang,
+          llmReasonNotice: llmFailureReason,
+        },
+        emitTool,
+        pushText
+      );
+
+      writer.write({ type: "text-end", id: textId });
+      recordedParts.push({ type: "text", text: outcome.assistantText });
+
+      await persistConversationTurn({
+        conversationId: conv.id,
+        userId: user.id,
+        userText: lastUserText,
+        assistantText: outcome.assistantText,
+        assistantParts: recordedParts,
+        mode: "fallback",
+        language: replyLang,
+        memoryPatch: outcome.memoryPatch,
+      });
+    },
+    onFinish: async () => {
+      await mcpClient.close();
+    },
+  });
+
+  return createUIMessageStreamResponse({
+    stream,
+    headers: {
+      "X-Twiggy-Conversation-Id": conv.id,
+      "X-Twiggy-Agent-Mode": "fallback",
+    },
+  });
+}
