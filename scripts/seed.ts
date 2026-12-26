@@ -4,7 +4,7 @@ import path from "node:path";
 import type { DietType } from "@prisma/client";
 import { prisma } from "../src/server/prisma";
 import { hashPassword } from "../src/server/auth";
-import { CITIES, getCityInfo } from "../src/server/geo";
+import { getCityInfo } from "../src/server/geo";
 
 interface RawRestaurant {
   id: string;
@@ -92,62 +92,6 @@ function resolveDataDir(): string | null {
   return null;
 }
 
-function buildFallbackDataset(): { restaurants: RawRestaurant[]; dishes: RawDish[] } {
-  const cuisines = [
-    "South Indian",
-    "North Indian",
-    "Chinese",
-    "Biryani",
-    "Street Food",
-    "Desserts",
-    "Healthy",
-    "Seafood",
-  ];
-  const restaurants: RawRestaurant[] = [];
-  const dishes: RawDish[] = [];
-
-  for (let i = 1; i <= 120; i++) {
-    const city = CITIES[(i - 1) % CITIES.length];
-    const cuisine = cuisines[(i - 1) % cuisines.length];
-    const id = `R${String(i).padStart(3, "0")}`;
-    const latOffset = (((i * 7) % 19) - 9) * 0.004;
-    const lngOffset = (((i * 11) % 19) - 9) * 0.004;
-    restaurants.push({
-      id,
-      name: `${cuisine.split(" ")[0]} Kitchen ${i}`,
-      city: city.canonical,
-      cuisine,
-      description: `${cuisine} favourites in ${city.canonical}, cooked fresh.`,
-      lat: Number((city.lat + latOffset).toFixed(5)),
-      lng: Number((city.lng + lngOffset).toFixed(5)),
-      rating: Number((3.8 + (i % 11) * 0.1).toFixed(1)),
-      open_hours: "10:00-23:00",
-      is_open: i % 13 !== 0,
-      price_band: ((i - 1) % 4) + 1,
-    });
-
-    for (let j = 1; j <= 25; j++) {
-      const dishIndex = (i - 1) * 25 + j;
-      const vegType: "veg" | "egg" | "nonveg" =
-        j % 5 === 0 ? "nonveg" : j % 4 === 0 ? "egg" : "veg";
-      const jainFriendly = vegType === "veg" && j % 3 === 1;
-      dishes.push({
-        id: `D${String(dishIndex).padStart(4, "0")}`,
-        restaurant_id: id,
-        name: `${cuisine} Special ${j}`,
-        veg_type: vegType,
-        jain_friendly: jainFriendly,
-        spice_level: (j % 5) + 1,
-        allergens: j % 7 === 0 ? ["peanut"] : j % 6 === 0 ? ["dairy"] : [],
-        price: 110 + ((dishIndex * 17) % 340),
-        prep_minutes: 10 + (j % 18),
-        rating: Number((3.9 + (j % 10) * 0.1).toFixed(1)),
-      });
-    }
-  }
-  return { restaurants, dishes };
-}
-
 export async function runSeed(): Promise<void> {
   const dataDir = resolveDataDir();
   let restaurants: RawRestaurant[];
@@ -162,10 +106,18 @@ export async function runSeed(): Promise<void> {
       fs.readFileSync(path.join(dataDir, "dishes.json"), "utf-8")
     ) as RawDish[];
   } else {
-    console.log("[seed] ./data not found, generating deterministic fallback dataset");
-    const fallback = buildFallbackDataset();
-    restaurants = fallback.restaurants;
-    dishes = fallback.dishes;
+    throw new Error("Missing official catalogue files");
+  }
+  if (restaurants.length !== 120 || dishes.length !== 3000)
+    throw new Error("Unexpected official catalogue size");
+  const [restaurantCount, dishCount] = await Promise.all([
+    prisma.restaurant.count(), prisma.dish.count()
+  ]);
+  if (restaurantCount || dishCount) {
+    if (restaurantCount !== restaurants.length || dishCount !== dishes.length)
+      throw new Error("Existing catalogue differs. Check it manually before proceeding.");
+    console.log("[seed] Existing catalogue preserved");
+    return;
   }
 
   const dishesByRestaurant = new Map<string, RawDish[]>();
@@ -179,18 +131,6 @@ export async function runSeed(): Promise<void> {
   for (const r of restaurants) {
     restaurantMap.set(r.id, r);
   }
-
-  // Clear dependent tables before re-seeding restaurants/dishes deterministically
-  await prisma.$transaction([
-    prisma.orderItem.deleteMany(),
-    prisma.order.deleteMany(),
-    prisma.orderConfirmation.deleteMany(),
-    prisma.cartItem.deleteMany(),
-    prisma.groupParticipant.deleteMany(),
-    prisma.cart.deleteMany(),
-    prisma.dish.deleteMany(),
-    prisma.restaurant.deleteMany(),
-  ]);
 
   const restaurantRecords = restaurants.map((r) => {
     const rDishes = dishesByRestaurant.get(r.id) ?? [];
@@ -221,7 +161,7 @@ export async function runSeed(): Promise<void> {
     };
   });
 
-  await prisma.restaurant.createMany({ data: restaurantRecords });
+
 
   const dishRecords = dishes.map((d) => {
     const parent = restaurantMap.get(d.restaurant_id);
@@ -247,34 +187,21 @@ export async function runSeed(): Promise<void> {
     };
   });
 
-  const CHUNK_SIZE = 500;
-  for (let i = 0; i < dishRecords.length; i += CHUNK_SIZE) {
-    await prisma.dish.createMany({
-      data: dishRecords.slice(i, i + CHUNK_SIZE),
-    });
+  await prisma.$transaction(async (tx) => {
+    await tx.restaurant.createMany({ data: restaurantRecords });
+    for (let i = 0; i < dishRecords.length; i += 300)
+      await tx.dish.createMany({ data: dishRecords.slice(i, i + 300) });
+  }, { timeout: 90000 });
+  if (process.env.NEXT_PUBLIC_HOSTED === "true" || process.env.NODE_ENV === "production") {
+    console.log("[seed] Official catalogue ready");
+    return;
   }
-
+  if (await prisma.user.findUnique({where:{email:"aarav@twiggy.in"}})) return;
   // Seed demo user Aarav with 2 past orders for G2 preference memory ("your usual?")
   const blr = getCityInfo("Bengaluru");
   const passwordHash = await hashPassword("twiggy123");
-  const demoUser = await prisma.user.upsert({
-    where: { email: "aarav@twiggy.in" },
-    update: {
-      passwordHash,
-      name: "Aarav Sharma",
-      city: blr.canonical,
-      address: blr.defaultAddress,
-      lat: blr.lat,
-      lng: blr.lng,
-      diet: "veg",
-      allergens: ["peanut"],
-      budget: 500,
-      loyaltyPoints: 240,
-      preferEvDelivery: true,
-      noCutleryDefault: true,
-      isEvalUser: false,
-    },
-    create: {
+  const demoUser = await prisma.user.create({
+    data: {
       email: "aarav@twiggy.in",
       passwordHash,
       name: "Aarav Sharma",
@@ -380,7 +307,7 @@ export async function runSeed(): Promise<void> {
     take: 18,
     orderBy: { rating: "desc" },
   });
-  await prisma.restaurantReview.deleteMany({ where: { userId: demoUser.id } });
+
   if (topRestaurants.length > 0) {
     await prisma.restaurantReview.createMany({
       data: topRestaurants.flatMap((rest, idx) =>

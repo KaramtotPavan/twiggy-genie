@@ -30,7 +30,7 @@ async function main() {
     localPg = await startLocalPostgres(5432);
   } else if (!isLocal) {
     console.log("[db-bootstrap] Pushing Prisma schema to remote PostgreSQL...");
-    execSync("npx prisma db push --accept-data-loss", {
+    execSync("npx prisma db push", {
       stdio: "inherit",
       env: process.env,
     });

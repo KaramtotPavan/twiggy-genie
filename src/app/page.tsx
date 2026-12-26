@@ -234,8 +234,8 @@ export default function HomePage() {
 
   // Auth states
   const [authMode, setAuthMode] = useState<"login" | "register">("login");
-  const [email, setEmail] = useState("aarav@twiggy.in");
-  const [password, setPassword] = useState("twiggy123");
+  const [email, setEmail] = useState(process.env.NEXT_PUBLIC_HOSTED === "true" ? "" : "aarav@twiggy.in");
+  const [password, setPassword] = useState(process.env.NEXT_PUBLIC_HOSTED === "true" ? "" : "twiggy123");
   const [regName, setRegName] = useState("Priya Nair");
   const [regCity, setRegCity] = useState("Bengaluru");
   const [regDiet, setRegDiet] = useState("veg");
@@ -2912,7 +2912,7 @@ export default function HomePage() {
                       : "text-slate-600 hover:text-slate-900"
                   }`}
                 >
-                  Sign In (Seeded Demo)
+                  Sign In
                 </button>
                 <button
                   type="button"
@@ -3062,7 +3062,7 @@ export default function HomePage() {
                   {authBusy
                     ? "Connecting..."
                     : authMode === "login"
-                    ? "Sign In as Aarav (Has Past Orders)"
+                    ? "Sign In"
                     : "Create Account & Launch Storefront"}
                 </button>
               </form>

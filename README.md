@@ -27,6 +27,20 @@ flowchart LR
 
 ---
 
+## Hosted deployment and test tokens
+
+[Deploy to Render](https://render.com/deploy?repo=https://github.com/KaramtotPavan/twiggy-genie) · [Setup and verification](DEPLOYMENT.md)
+
+For a fresh test identity set the API origin below to your deployment URL without a trailing slash. When running locally use port 4000.
+
+```powershell
+$origin = "http://localhost:4000"
+$profile = @{ diet="veg"; allergens=@("peanut"); city="Hyderabad"; budget=500 } | ConvertTo-Json
+$session = Invoke-RestMethod -Method Post -Uri "$origin/api/eval/token" -ContentType "application/json" -Body $profile
+```
+
+Use the returned `$session.token` privately in an MCP client. Select Streamable HTTP and append `/mcp` to the origin. Set `Authorization` to `Bearer <token>`. Never publish the token. On Render, use a fresh demo profile or register instead of the local seeded login.
+
 ## Quick Start
 
 ### 1. Configure Environment
