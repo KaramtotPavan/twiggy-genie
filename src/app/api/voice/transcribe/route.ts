@@ -1,6 +1,6 @@
 import { generateText } from "ai";
 import { NextResponse } from "next/server";
-import { extractBearerToken, verifyAuthToken } from "@/server/auth";
+import { authenticateNextRequest } from "@/server/nextAuth";
 
 export const runtime = "nodejs";
 
@@ -167,22 +167,8 @@ async function parseAudioPayload(req: Request): Promise<
 }
 
 export async function POST(req: Request) {
-  const token = extractBearerToken(req.headers.get("authorization"));
-  if (!token) {
-    return NextResponse.json(
-      { error: "UNAUTHORIZED", message: "Missing Authorization bearer token" },
-      { status: 401 }
-    );
-  }
-
-  try {
-    verifyAuthToken(token);
-  } catch {
-    return NextResponse.json(
-      { error: "UNAUTHORIZED", message: "Invalid bearer token" },
-      { status: 401 }
-    );
-  }
+  const auth = await authenticateNextRequest(req);
+  if (!auth.ok) return auth.response;
 
   const parsed = await parseAudioPayload(req);
   if (!parsed.ok) {

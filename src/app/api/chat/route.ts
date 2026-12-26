@@ -1,5 +1,5 @@
 import type { UIMessage } from "ai";
-import { extractBearerToken, verifyAuthToken } from "@/server/auth";
+import { authenticateNextRequest } from "@/server/nextAuth";
 import {
   orchestrateGenieChat,
   type AgentChatContextUser,
@@ -8,31 +8,19 @@ import {
 export const runtime = "nodejs";
 export const maxDuration = 30;
 
-const MCP_BASE_URL =
-  process.env.MCP_SERVER_URL ||
-  process.env.NEXT_PUBLIC_API_URL ||
-  "http://127.0.0.1:4000";
+function getMcpBaseUrl(): string {
+  return (
+    process.env.MCP_SERVER_URL ||
+    process.env.NEXT_PUBLIC_API_URL ||
+    "http://127.0.0.1:4000"
+  );
+}
 
 export async function POST(req: Request) {
-  const token = extractBearerToken(req.headers.get("authorization"));
-  if (!token) {
-    return new Response(
-      JSON.stringify({
-        error: "UNAUTHORIZED",
-        message: "Missing Authorization bearer token",
-      }),
-      { status: 401, headers: { "Content-Type": "application/json" } }
-    );
-  }
-
-  try {
-    verifyAuthToken(token);
-  } catch {
-    return new Response(
-      JSON.stringify({ error: "UNAUTHORIZED", message: "Invalid bearer token" }),
-      { status: 401, headers: { "Content-Type": "application/json" } }
-    );
-  }
+  const auth = await authenticateNextRequest(req);
+  if (!auth.ok) return auth.response;
+  const { token } = auth;
+  const mcpBaseUrl = getMcpBaseUrl();
 
   const body = (await req.json()) as {
     messages?: UIMessage[];
@@ -42,7 +30,7 @@ export async function POST(req: Request) {
   const conversationId =
     req.headers.get("x-conversation-id") || body.conversationId || null;
 
-  const ctxRes = await fetch(`${MCP_BASE_URL}/api/chat-context`, {
+  const ctxRes = await fetch(`${mcpBaseUrl}/api/chat-context`, {
     headers: { Authorization: `Bearer ${token}` },
     cache: "no-store",
   });
@@ -56,33 +44,46 @@ export async function POST(req: Request) {
     );
   }
 
-  const { user, participants, cartItemCount, pendingConfirmation, usualOrders } =
-    (await ctxRes.json()) as {
-      user: AgentChatContextUser;
-      participants: Array<{ guestName: string; diet: string; allergens: string[] }>;
-      cartItemCount?: number;
-      pendingConfirmation: {
-        id: string;
-        requiresHighValueConfirmation: boolean;
-      } | null;
-      usualOrders: Array<{
-        dishId: string;
-        dishName: string;
-        restaurantName: string;
-        lastPrice: number;
-      }>;
-    };
+  const {
+    user,
+    participants,
+    cartItemCount,
+    pendingConfirmation,
+    usualOrders,
+    preferenceMemory,
+    ambientContext,
+  } = (await ctxRes.json()) as {
+    user: AgentChatContextUser;
+    participants: Array<{ guestName: string; diet: string; allergens: string[] }>;
+    cartItemCount?: number;
+    pendingConfirmation: {
+      id: string;
+      totalAmount?: number;
+      requiresHighValueConfirmation: boolean;
+      highValueSecondConfirmed?: boolean;
+    } | null;
+    usualOrders: Array<{
+      dishId: string;
+      dishName: string;
+      restaurantName: string;
+      lastPrice: number;
+    }>;
+    preferenceMemory?: Record<string, unknown>;
+    ambientContext?: Record<string, unknown> | null;
+  };
 
   return orchestrateGenieChat({
     messages,
     conversationId,
     languageHeader: req.headers.get("x-chat-lang"),
-    mcpBaseUrl: MCP_BASE_URL,
+    mcpBaseUrl,
     token,
     user,
     participants: participants ?? [],
     cartItemCount: cartItemCount ?? 0,
     pendingConfirmation,
     usualOrders: usualOrders ?? [],
+    preferenceMemory,
+    ambientContext,
   });
 }

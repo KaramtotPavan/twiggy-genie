@@ -123,3 +123,29 @@ export function stopAllOrderSimulations(): void {
   }
   activeSubTimers.clear();
 }
+
+export async function resumeActiveOrderSimulations(): Promise<number> {
+  if (STEP_MS <= 0) return 0;
+  const activeOrders = await prisma.order.findMany({
+    where: {
+      status: {
+        in: ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY"],
+      },
+    },
+    select: {
+      id: true,
+      userId: true,
+    },
+    orderBy: { placedAt: "desc" },
+    take: 50,
+  });
+
+  let started = 0;
+  for (const order of activeOrders) {
+    if (!activeTimers.has(order.id)) {
+      startOrderSimulation(order.id, order.userId);
+      started += 1;
+    }
+  }
+  return started;
+}

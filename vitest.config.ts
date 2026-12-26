@@ -4,6 +4,8 @@ import path from "node:path";
 export default defineConfig({
   test: {
     environment: "node",
+    include: ["tests/**/*.test.ts"],
+    exclude: ["node_modules/**", ".next/**", "twiggy-genie/**", "recovery/**"],
     testTimeout: 30000,
     hookTimeout: 30000,
     fileParallelism: false,

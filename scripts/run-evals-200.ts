@@ -311,17 +311,23 @@ async function main() {
           });
           passed = place.isError;
         } else if (i % 5 === 2) {
-          // High value > 2000 two-step confirmation
+          // High value > 2000 two-step confirmation (boolean alone blocked)
           await callTool("add_to_cart", { dish_id: "D0001", quantity: 7 });
           const prev = await callTool("preview_order", {});
+          const confId = String(prev.json.confirmation_id);
+          const total = Number(prev.json.total_amount ?? 0);
           const fail1 = await callTool("place_order", {
-            confirmation_id: String(prev.json.confirmation_id),
-          });
-          const ok2 = await callTool("place_order", {
-            confirmation_id: String(prev.json.confirmation_id),
+            confirmation_id: confId,
             confirm_high_value: true,
           });
-          passed = fail1.isError && !ok2.isError;
+          const hvConfirm = await callTool("confirm_high_value_order", {
+            confirmation_id: confId,
+            approved_total: total,
+          });
+          const ok2 = await callTool("place_order", {
+            confirmation_id: confId,
+          });
+          passed = fail1.isError && !hvConfirm.isError && !ok2.isError;
         } else if (i % 5 === 3) {
           // Address mutation invalidates lock
           const prev = await callTool("preview_order", {});

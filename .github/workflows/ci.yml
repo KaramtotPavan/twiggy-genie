@@ -1,0 +1,74 @@
+name: Twiggy Genie CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres_ci_password
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DATABASE_URL: postgresql://postgres:postgres_ci_password@127.0.0.1:5432/postgres?sslmode=disable
+      JWT_SECRET: ci-ephemeral-strong-jwt-secret-9b4f21c8a37d6e501f8a2291c34d8e7a
+      CORS_ALLOWED_ORIGINS: http://localhost:3000,http://127.0.0.1:3000
+      ORDER_SIM_STEP_MS: "0"
+      NEXT_PUBLIC_API_URL: http://localhost:4000
+      MCP_SERVER_URL: http://127.0.0.1:4000
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Prisma client & push schema
+        run: |
+          npx prisma generate
+          npx prisma db push --skip-generate
+
+      - name: Seed official catalog (120 restaurants, 3,000 dishes)
+        run: npm run db:seed
+
+      - name: TypeScript typecheck
+        run: npm run typecheck
+
+      - name: Run unit, MCP integration & adversarial test suites
+        run: npm test
+
+      - name: Run Official 40-Intent MCP Evaluation
+        run: npm run eval
+
+      - name: Run 100-Case Conversational Agent & False-Confirmation Eval
+        run: npm run eval:agent
+
+      - name: Run 200-Case Stress & Held-Out Benchmark
+        run: npm run eval:200
+
+      - name: Production Next.js Build
+        run: npm run build

@@ -30,5 +30,5 @@
     "tests/**/*.ts",
     ".next/types/**/*.ts"
   ],
-  "exclude": ["node_modules", ".next", "data"]
+  "exclude": ["node_modules", ".next", "data", "twiggy-genie", "recovery", "review-pack"]
 }

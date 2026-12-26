@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { extractBearerToken, verifyAuthToken } from "@/server/auth";
+import { authenticateNextRequest } from "@/server/nextAuth";
 import {
   createUserConversation,
   listUserConversations,
@@ -7,37 +7,22 @@ import {
 
 export const runtime = "nodejs";
 
-function authenticate(req: Request): string | null {
-  const token = extractBearerToken(req.headers.get("authorization"));
-  if (!token) return null;
-  try {
-    const payload = verifyAuthToken(token);
-    return payload.userId;
-  } catch {
-    return null;
-  }
-}
-
 export async function GET(req: Request) {
-  const userId = authenticate(req);
-  if (!userId) {
-    return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
-  }
-  const conversations = await listUserConversations(userId);
+  const auth = await authenticateNextRequest(req);
+  if (!auth.ok) return auth.response;
+  const conversations = await listUserConversations(auth.userId);
   return NextResponse.json({ conversations });
 }
 
 export async function POST(req: Request) {
-  const userId = authenticate(req);
-  if (!userId) {
-    return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
-  }
+  const auth = await authenticateNextRequest(req);
+  if (!auth.ok) return auth.response;
   const body = (await req.json().catch(() => ({}))) as {
     title?: string;
     language?: "en" | "hi" | "te";
   };
   const created = await createUserConversation(
-    userId,
+    auth.userId,
     body.title || "New Conversation",
     body.language === "hi" || body.language === "te" ? body.language : "en"
   );

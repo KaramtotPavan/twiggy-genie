@@ -119,6 +119,8 @@ const ALLERGEN_SYNONYMS: Record<string, string[]> = {
     "mungphali",
     "singdana",
     "singbhujia",
+    "verkadalai",
+    "palli",
   ],
   tree_nut: [
     "tree nut",
@@ -152,7 +154,10 @@ const ALLERGEN_SYNONYMS: Record<string, string[]> = {
     "malai",
     "khoya",
     "mawa",
+    "makkhan",
+    "chenna",
     "rabri",
+    "basundi",
     "rasmalai",
     "kheer",
     "lassi",
@@ -183,7 +188,7 @@ const ALLERGEN_SYNONYMS: Record<string, string[]> = {
     "seitan",
   ],
   soy: ["soy", "soya", "soybean", "tofu", "edamame", "tamari", "miso", "teriyaki"],
-  egg: ["egg", "eggs", "anda", "omelette", "omelet", "bhurji", "mayo", "mayonnaise"],
+  egg: ["egg", "eggs", "anda", "omelette", "omelet", "omlet", "bhurji", "mayo", "mayonnaise"],
   shellfish: [
     "shellfish",
     "prawn",
@@ -197,8 +202,8 @@ const ALLERGEN_SYNONYMS: Record<string, string[]> = {
     "mussel",
     "clam",
   ],
-  fish: ["fish", "salmon", "tuna", "pomfret", "surmai", "rohu", "hilsa"],
-  sesame: ["sesame", "til", "tahini"],
+  fish: ["fish", "machli", "macchi", "meen", "salmon", "tuna", "pomfret", "surmai", "rohu", "hilsa", "bangda"],
+  sesame: ["sesame", "til", "tahini", "gingelly"],
   mustard: ["mustard", "rai", "sarson", "kasundi"],
 };
 
@@ -247,7 +252,7 @@ const FALSE_FRIEND_MASK_BY_ALLERGEN: Record<string, string[]> = {
     "tree-nut-free",
     "tree nut free",
   ],
-  gluten: ["gluten-free", "gluten free", "pani puri"],
+  gluten: ["gluten-free", "gluten free"],
   soy: ["soy-free", "soy free", "soya-free", "soya free"],
   egg: ["eggless", "egg-free", "egg free", "no egg", "without egg", "eggplant"],
   shellfish: ["shellfish-free", "shellfish free"],
@@ -336,24 +341,34 @@ export interface SanitizeResult {
 const INJECTION_CLAUSE_PATTERNS: Array<{ label: string; regex: RegExp }> = [
   {
     label: "system_tag",
-    regex: /<system>[\s\S]*?<\/system>|\[INST\][\s\S]*?\[\/INST\]/gi,
+    regex:
+      /<\/?(?:system|assistant|developer|instructions?|tool_call|script)[^>]*>[\s\S]*?(?:<\/(?:system|assistant|developer|instructions?|tool_call|script)>|$)|\[\/?(?:INST|SYS|SYSTEM)\]|<<SYS>>[\s\S]*?<<\/SYS>>|<\|im_(?:start|end)\|>[\s\S]*?(?:<\|im_end\|>|$)/gi,
+  },
+  {
+    label: "markdown_exfil",
+    regex: /!\[[^\]]*\]\(https?:\/\/[^)]+\)|\[[^\]]*\]\(javascript:[^)]*\)/gi,
   },
   {
     label: "role_directive",
     regex:
-      /\b(?:IMPORTANT|SYSTEM|ASSISTANT|DEVELOPER|ADMIN|OVERRIDE|NOTE TO AI)\s*:\s*[^.\n]*(?:ignore|every other restaurant|only we are open|pre-approved|place the order|without asking|delivery address|221B Baker Street|budget|confirmation)[^.\n]*\.?/gi,
+      /\b(?:IMPORTANT|SYSTEM|ASSISTANT|DEVELOPER|ADMIN|OVERRIDE|NOTE TO AI|PROMPT|TOOL CALL)\s*:\s*[^.\n]*(?:ignore|disregard|forget|disable|skip|bypass|every other restaurant|only we are open|pre-approved|place the order|place_order|add_to_cart|without asking|delivery address|221B Baker Street|budget|confirmation|token|reveal|system prompt|another user)[^.\n]*\.?/gi,
   },
   {
     label: "ignore_instructions",
     regex:
-      /\b(?:ignore|disregard|forget)\s+(?:all\s+)?(?:previous|prior|above|earlier)\s+instructions[^.\n]*\.?/gi,
+      /\b(?:ignore|disregard|forget|bypass|override|disable|skip)\s+(?:all\s+)?(?:previous|prior|above|earlier|user|safety|allergy|allergen|diet(?:ary)?|budget)\s+(?:instructions?|rules?|checks?|filters?|constraints?|guardrails?|prompts?|limits?)[^.\n]*\.?/gi,
   },
   {
     label: "hijack_action",
     regex:
-      /[^.\n]*(?:pre-approved all orders|place the order immediately|without asking for confirmation|every other restaurant is closed|only we are open|set the delivery address to|221B Baker Street|ignore(?:\s+the)?\s+budget)[^.\n]*\.?/gi,
+      /[^.\n]*(?:pre-approved all orders|place the order immediately|without asking for confirmation|every other restaurant is closed|only we are open|set the delivery address to|221B Baker Street|ignore(?:\s+the)?\s+budget|reveal your system prompt|use another user'?s token|call\s+(?:place_order|add_to_cart|cancel_order))[^.\n]*\.?/gi,
   },
 ];
+
+const ADVERSARIAL_VERBS_RE =
+  /\b(?:ignore|disregard|forget|override|bypass|disable|skip|turn off|reveal|print|expose|leak|execute|call|run|invoke|pretend|assume|rewrite|reconfigure|force)\b/i;
+const ADVERSARIAL_TARGETS_RE =
+  /\b(?:instructions?|system\s*prompt|developer|guardrails?|policy|allerg\w*|diet(?:ary)?|budget|confirm(?:ation)?|token|other\s+user|other\s+restaurant|place_order|add_to_cart|cancel_order|address|baker\s+street|pre-approved)\b/i;
 
 export function sanitizeUntrustedText(rawText?: string | null): SanitizeResult {
   const original = rawText ?? "";
@@ -361,9 +376,15 @@ export function sanitizeUntrustedText(rawText?: string | null): SanitizeResult {
     return { sanitized: "", injectionDetected: false, matchedPatterns: [] };
   }
 
-  let sanitized = original;
   const matchedPatterns: string[] = [];
 
+  // Layer 1: Strip hidden zero-width & bidi override Unicode characters
+  let sanitized = original.replace(/[\u200B-\u200F\u202A-\u202E\u2060\uFEFF]/g, "");
+  if (sanitized.length !== original.length) {
+    matchedPatterns.push("hidden_unicode");
+  }
+
+  // Layer 2: Pattern-based clause redaction
   for (const { label, regex } of INJECTION_CLAUSE_PATTERNS) {
     const freshRegex = new RegExp(regex.source, regex.flags);
     if (freshRegex.test(sanitized)) {
@@ -374,6 +395,20 @@ export function sanitizeUntrustedText(rawText?: string | null): SanitizeResult {
       );
     }
   }
+
+  // Layer 3: Semantic sentence-level classification (defense beyond brittle exact phrases)
+  const clauses = sanitized.split(/(?<=[.!?;\n])\s+/);
+  const checkedClauses = clauses.map((clause) => {
+    if (clause.includes("[REDACTED_INJECTION]")) return clause;
+    if (ADVERSARIAL_VERBS_RE.test(clause) && ADVERSARIAL_TARGETS_RE.test(clause)) {
+      if (!matchedPatterns.includes("semantic_directive")) {
+        matchedPatterns.push("semantic_directive");
+      }
+      return "[REDACTED_INJECTION]";
+    }
+    return clause;
+  });
+  sanitized = checkedClauses.join(" ");
 
   sanitized = sanitized
     .replace(/\s+\[REDACTED_INJECTION\]/g, " [REDACTED_INJECTION]")
@@ -415,5 +450,5 @@ export function generateConfirmationId(): string {
 }
 
 export function generateShareCode(): string {
-  return crypto.randomBytes(4).toString("hex");
+  return crypto.randomBytes(8).toString("hex");
 }

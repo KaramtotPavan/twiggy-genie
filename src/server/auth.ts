@@ -3,8 +3,37 @@ import jwt from "jsonwebtoken";
 import bcrypt from "bcryptjs";
 import type { DietType } from "@prisma/client";
 
-const JWT_SECRET =
-  process.env.JWT_SECRET || "twiggy-genie-local-dev-secret-change-in-production-2026";
+const KNOWN_INSECURE_SECRETS = new Set([
+  "",
+  "twiggy-genie-local-dev-secret-change-in-production-2026",
+  "replace-with-secure-random-jwt-secret-min-32-chars",
+  "changeme",
+  "secret",
+]);
+
+let warnedDevSecret = false;
+
+function getJwtSecret(): string {
+  const configured = (process.env.JWT_SECRET ?? "").trim();
+  const isNextBuildPhase = process.env.NEXT_PHASE === "phase-production-build";
+  const isProdRuntime = process.env.NODE_ENV === "production" && !isNextBuildPhase;
+
+  if (!configured || KNOWN_INSECURE_SECRETS.has(configured) || configured.length < 24) {
+    if (isProdRuntime) {
+      throw new Error(
+        "SECURITY FATAL: JWT_SECRET must be configured with a strong non-default secret (at least 24 characters) in production."
+      );
+    }
+    if (!warnedDevSecret) {
+      warnedDevSecret = true;
+      console.warn(
+        "[auth] Using ephemeral development JWT secret fallback. Set a 32+ char JWT_SECRET in .env before production."
+      );
+    }
+    return configured || "twiggy-genie-local-dev-secret-change-in-production-2026";
+  }
+  return configured;
+}
 
 export const MCP_AUDIENCE = "twiggy-genie-mcp";
 
@@ -34,12 +63,19 @@ export interface JwtPayload {
 export class ValidationError extends Error {
   statusCode: number;
   code: string;
+  details?: Record<string, unknown>;
 
-  constructor(message: string, code = "VALIDATION_ERROR", statusCode = 400) {
+  constructor(
+    message: string,
+    code = "VALIDATION_ERROR",
+    statusCode = 400,
+    details?: Record<string, unknown>
+  ) {
     super(message);
     this.name = "ValidationError";
     this.code = code;
     this.statusCode = statusCode;
+    this.details = details;
   }
 }
 
@@ -87,11 +123,11 @@ export function signAuthToken(
     aud: MCP_AUDIENCE,
     jti: payload.jti ?? crypto.randomUUID(),
   };
-  return jwt.sign(tokenPayload, JWT_SECRET, { expiresIn });
+  return jwt.sign(tokenPayload, getJwtSecret(), { expiresIn });
 }
 
 export function verifyAuthToken(token: string): JwtPayload {
-  const decoded = jwt.verify(token, JWT_SECRET);
+  const decoded = jwt.verify(token, getJwtSecret());
   if (typeof decoded === "string" || !decoded.userId) {
     throw new ValidationError("Invalid authentication token", "UNAUTHORIZED", 401);
   }

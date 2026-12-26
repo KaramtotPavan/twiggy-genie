@@ -255,6 +255,32 @@ export default function HomePage() {
     policy_version?: string;
     expires_in_seconds?: number;
   } | null>(null);
+  const [highValueStage, setHighValueStage] = useState<"IDLE" | "SECOND_STEP">("IDLE");
+  const [budgetPrompt, setBudgetPrompt] = useState<{
+    projectedTotal: number;
+    overBy: number;
+    activeBudget: number;
+    message: string;
+    alternatives: Array<{
+      dish_id: string;
+      name: string;
+      restaurant_name: string;
+      price: number;
+      estimated_total: number;
+    }>;
+    retryAction: () => Promise<void>;
+  } | null>(null);
+  const [ambientContext, setAmbientContext] = useState<{
+    mealPeriod: string;
+    localTimeIst: string;
+    mealPeriodSummary?: string;
+    weather?: { available: boolean; condition?: string; tempC?: number };
+  } | null>(null);
+  const [prefMemory, setPrefMemory] = useState<{
+    preferred_cuisines: string[];
+    preferred_spice: string | null;
+    dietary_notes: string | null;
+  }>({ preferred_cuisines: [], preferred_spice: null, dietary_notes: null });
   const [uiNotice, setUiNotice] = useState<string | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
@@ -406,7 +432,19 @@ export default function HomePage() {
   const retriedNoMeterRef = useRef(false);
   const fallbackBusyRef = useRef(false);
   const [liveRiderProgress, setLiveRiderProgress] = useState<Record<string, number>>({});
+  const [isCartInView, setIsCartInView] = useState(false);
   const cartSectionRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const el = cartSectionRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      ([entry]) => setIsCartInView(entry.isIntersecting),
+      { threshold: 0.15 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [user?.id, activeTab]);
   const chatEndRef = useRef<HTMLDivElement | null>(null);
   const loadSeqRef = useRef(0);
 
@@ -454,9 +492,28 @@ export default function HomePage() {
           ...(init?.headers ?? {}),
         },
       });
-      const json = (await res.json()) as T & { message?: string };
+      const json = (await res.json()) as T & {
+        error?: string;
+        message?: string;
+        projected_total?: number;
+        over_by?: number;
+        active_budget?: number;
+        safe_alternatives?: Array<{
+          dish_id: string;
+          name: string;
+          restaurant_name: string;
+          price: number;
+          estimated_total: number;
+        }>;
+      };
       if (!res.ok) {
-        throw new Error(json.message || `Request failed (${res.status})`);
+        const apiErr = new Error(json.message || `Request failed (${res.status})`) as Error & {
+          code?: string;
+          payload?: typeof json;
+        };
+        apiErr.code = json.error;
+        apiErr.payload = json;
+        throw apiErr;
       }
       return json;
     },
@@ -474,9 +531,28 @@ export default function HomePage() {
           ...(init?.headers ?? {}),
         },
       });
-      const json = (await res.json()) as T & { message?: string };
+      const json = (await res.json()) as T & {
+        error?: string;
+        message?: string;
+        projected_total?: number;
+        over_by?: number;
+        active_budget?: number;
+        safe_alternatives?: Array<{
+          dish_id: string;
+          name: string;
+          restaurant_name: string;
+          price: number;
+          estimated_total: number;
+        }>;
+      };
       if (!res.ok) {
-        throw new Error(json.message || `Request failed (${res.status})`);
+        const apiErr = new Error(json.message || `Request failed (${res.status})`) as Error & {
+          code?: string;
+          payload?: typeof json;
+        };
+        apiErr.code = json.error;
+        apiErr.payload = json;
+        throw apiErr;
       }
       return json;
     },
@@ -493,14 +569,28 @@ export default function HomePage() {
         ordersRes,
         usualRes,
         supportRes,
+        ctxRes,
       ] = await Promise.all([
         apiFetch<{ user: UserProfile }>("/api/profile"),
         apiFetch<CartData>("/api/cart"),
         apiFetch<{ orders: OrderData[] }>("/api/orders"),
-        apiFetch<{ usual_orders: UsualItem[] }>("/api/preferences/usual"),
+        apiFetch<{
+          usual_orders: UsualItem[];
+          saved_preferences?: {
+            preferred_cuisines?: string[];
+            preferred_spice?: string | null;
+            dietary_notes?: string | null;
+          };
+        }>("/api/preferences/memory"),
         apiFetch<{ tickets: SupportTicketItem[] }>("/api/support/tickets").catch(
           () => ({ tickets: [] })
         ),
+        apiFetch<{
+          mealPeriod: string;
+          localTimeIst: string;
+          mealPeriodSummary?: string;
+          weather?: { available: boolean; condition?: string; tempC?: number };
+        }>("/api/context").catch(() => null),
       ]);
       if (tokenRef.current !== startedToken) return;
       setUser(profileRes.user);
@@ -518,10 +608,17 @@ export default function HomePage() {
       setCart(cartRes);
       setOrders(ordersRes.orders);
       setUsuals(usualRes.usual_orders);
+      if (usualRes.saved_preferences) {
+        setPrefMemory({
+          preferred_cuisines: usualRes.saved_preferences.preferred_cuisines ?? [],
+          preferred_spice: usualRes.saved_preferences.preferred_spice ?? null,
+          dietary_notes: usualRes.saved_preferences.dietary_notes ?? null,
+        });
+      }
+      if (ctxRes) setAmbientContext(ctxRes);
       setSupportTickets(supportRes.tickets);
       void Promise.all([
-        fetch("/api/chat/status")
-          .then((r) => (r.ok ? r.json() : null))
+        nextFetch<typeof llmStatus>("/api/chat/status")
           .then((st) => {
             if (st) setLlmStatus(st);
           })
@@ -1228,11 +1325,12 @@ export default function HomePage() {
   async function handleRunLlmProbe() {
     setProbingLlm(true);
     try {
-      const res = await fetch("/api/chat/status", { method: "POST" });
-      if (res.ok) {
-        const st = (await res.json()) as typeof llmStatus;
-        setLlmStatus(st);
-      }
+      const st = await nextFetch<typeof llmStatus>("/api/chat/status", {
+        method: "POST",
+      });
+      setLlmStatus(st);
+    } catch (err) {
+      setUiNotice(err instanceof Error ? err.message : "Engine status probe failed");
     } finally {
       setProbingLlm(false);
     }
@@ -2030,8 +2128,58 @@ export default function HomePage() {
     }
   }
 
-  async function handleDirectAddDish(dishId: string) {
+  function handleBudgetExceededError(err: unknown, retryAction: () => Promise<void>): boolean {
+    const e = err as Error & {
+      code?: string;
+      payload?: {
+        projected_total?: number;
+        over_by?: number;
+        active_budget?: number;
+        safe_alternatives?: Array<{
+          dish_id: string;
+          name: string;
+          restaurant_name: string;
+          price: number;
+          estimated_total: number;
+        }>;
+      };
+    };
+    if (e?.code === "BUDGET_EXCEEDED" && e.payload?.projected_total) {
+      setBudgetPrompt({
+        projectedTotal: e.payload.projected_total,
+        overBy: e.payload.over_by ?? 0,
+        activeBudget: e.payload.active_budget ?? user?.budget ?? 0,
+        message: e.message,
+        alternatives: e.payload.safe_alternatives ?? [],
+        retryAction,
+      });
+      cartSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      return true;
+    }
+    return false;
+  }
+
+  async function handleAuthorizeAndRetryBudget() {
+    if (!budgetPrompt) return;
+    const pending = budgetPrompt;
     try {
+      await apiFetch("/api/cart/authorize-budget", {
+        method: "POST",
+        body: JSON.stringify({
+          max_total: pending.projectedTotal,
+          scope: "SINGLE_CART",
+          reason: "Explicit user approval in cart UI",
+        }),
+      });
+      setBudgetPrompt(null);
+      await pending.retryAction();
+    } catch (err) {
+      setUiNotice(err instanceof Error ? err.message : "Failed to authorize budget increase");
+    }
+  }
+
+  async function handleDirectAddDish(dishId: string) {
+    const runAdd = async () => {
       const existingQty =
         cart?.items.find((i) => i.dish_id === dishId && i.added_by === "Self")
           ?.quantity ?? 0;
@@ -2041,21 +2189,27 @@ export default function HomePage() {
           dish_id: dishId,
           quantity: existingQty + 1,
           replace_restaurant: true,
-          allow_budget_override: true,
         }),
       });
       setPreviewInfo(null);
+      setHighValueStage("IDLE");
+      setBudgetPrompt(null);
       await refreshAllState();
       setUiNotice("Added item to your cart!");
+    };
+    try {
+      await runAdd();
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Blocked by guardrail";
-      setUiNotice(msg);
+      if (!handleBudgetExceededError(err, runAdd)) {
+        const msg = err instanceof Error ? err.message : "Blocked by guardrail";
+        setUiNotice(msg);
+      }
       await refreshAllState();
     }
   }
 
   async function handleCartQty(dishId: string, quantity: number, addedBy: string) {
-    try {
+    const runQty = async () => {
       if (quantity <= 0) {
         await apiFetch(
           `/api/cart/items/${encodeURIComponent(dishId)}?added_by=${encodeURIComponent(
@@ -2069,14 +2223,20 @@ export default function HomePage() {
           body: JSON.stringify({
             dish_id: dishId,
             quantity,
-            allow_budget_override: true,
           }),
         });
       }
       setPreviewInfo(null);
+      setHighValueStage("IDLE");
+      setBudgetPrompt(null);
       await refreshAllState();
+    };
+    try {
+      await runQty();
     } catch (err) {
-      setUiNotice(err instanceof Error ? err.message : "Cart update failed");
+      if (!handleBudgetExceededError(err, runQty)) {
+        setUiNotice(err instanceof Error ? err.message : "Cart update failed");
+      }
     }
   }
 
@@ -2136,8 +2296,56 @@ export default function HomePage() {
     }
   }
 
-  async function handleReorder(order: OrderData) {
+  async function handleRotateGroupLink() {
     try {
+      const res = await apiFetch<{ share_code: string }>("/api/group-cart/rotate", {
+        method: "POST",
+      });
+      await refreshAllState();
+      const url = `${window.location.origin}/group/${res.share_code}`;
+      await navigator.clipboard?.writeText(url).catch(() => undefined);
+      setUiNotice(`Rotated group link (prior link invalidated): ${url}`);
+    } catch (err) {
+      setUiNotice(err instanceof Error ? err.message : "Failed to rotate link");
+    }
+  }
+
+  async function handleRevokeGroupLink() {
+    try {
+      await apiFetch("/api/group-cart/share", { method: "DELETE" });
+      await refreshAllState();
+      setUiNotice("Public group link revoked.");
+    } catch (err) {
+      setUiNotice(err instanceof Error ? err.message : "Failed to revoke link");
+    }
+  }
+
+  async function handleSaveMemoryPrefs() {
+    try {
+      await apiFetch("/api/preferences/memory", {
+        method: "PATCH",
+        body: JSON.stringify(prefMemory),
+      });
+      await refreshAllState();
+      setUiNotice("Saved persistent G2 taste memory!");
+    } catch (err) {
+      setUiNotice(err instanceof Error ? err.message : "Failed to save memory");
+    }
+  }
+
+  async function handleResetMemoryPrefs() {
+    try {
+      await apiFetch("/api/preferences/memory", { method: "DELETE" });
+      setPrefMemory({ preferred_cuisines: [], preferred_spice: null, dietary_notes: null });
+      await refreshAllState();
+      setUiNotice("Cleared persistent taste memory.");
+    } catch (err) {
+      setUiNotice(err instanceof Error ? err.message : "Failed to clear memory");
+    }
+  }
+
+  async function handleReorder(order: OrderData) {
+    const runReorder = async () => {
       for (let i = 0; i < order.items.length; i++) {
         const it = order.items[i];
         await apiFetch("/api/cart/items", {
@@ -2146,16 +2354,22 @@ export default function HomePage() {
             dish_id: it.dish_id,
             quantity: it.quantity,
             replace_restaurant: i === 0,
-            allow_budget_override: true,
           }),
         });
       }
       setPreviewInfo(null);
+      setHighValueStage("IDLE");
+      setBudgetPrompt(null);
       await refreshAllState();
       setUiNotice(`Re-added items from ${order.restaurant_name} to your cart!`);
       cartSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    };
+    try {
+      await runReorder();
     } catch (err) {
-      setUiNotice(err instanceof Error ? err.message : "Reorder failed");
+      if (!handleBudgetExceededError(err, runReorder)) {
+        setUiNotice(err instanceof Error ? err.message : "Reorder failed");
+      }
     }
   }
 
@@ -2167,26 +2381,40 @@ export default function HomePage() {
         requires_high_value_confirmation: boolean;
       }>("/api/orders/preview", { method: "POST" });
       setPreviewInfo(prev);
+      setHighValueStage("IDLE");
       setUiNotice(null);
     } catch (err) {
       setUiNotice(err instanceof Error ? err.message : "Preview blocked");
     }
   }
 
-  async function handleDirectPlaceOrder(confirmHighValue = false) {
+  async function handleDirectPlaceOrder() {
     if (!previewInfo) return;
+    if (previewInfo.requires_high_value_confirmation && highValueStage !== "SECOND_STEP") {
+      setHighValueStage("SECOND_STEP");
+      return;
+    }
     try {
+      if (previewInfo.requires_high_value_confirmation) {
+        await apiFetch("/api/orders/confirm-high-value", {
+          method: "POST",
+          body: JSON.stringify({
+            confirmation_id: previewInfo.confirmation_id,
+            approved_total: previewInfo.total_amount,
+          }),
+        });
+      }
       await apiFetch("/api/orders/place", {
         method: "POST",
         body: JSON.stringify({
           confirmation_id: previewInfo.confirmation_id,
-          confirm_high_value: confirmHighValue,
         }),
       });
       setPreviewInfo(null);
+      setHighValueStage("IDLE");
       setActiveTab("orders");
       await refreshAllState();
-      setUiNotice("Order placed! Live delivery partner tracking is active.");
+      setUiNotice("Order placed! Simulated 50 km/h delivery route tracker is active.");
     } catch (err) {
       setUiNotice(err instanceof Error ? err.message : "Place order blocked");
     }
@@ -2233,17 +2461,24 @@ export default function HomePage() {
   async function handleApplyMealPlan(
     items: Array<{ dish_id: string; quantity: number }>
   ) {
-    try {
+    const runPlan = async () => {
       await apiFetch("/api/cart/meal-plan", {
         method: "POST",
-        body: JSON.stringify({ items, allow_budget_override: true }),
+        body: JSON.stringify({ items }),
       });
       setPreviewInfo(null);
+      setHighValueStage("IDLE");
+      setBudgetPrompt(null);
       await refreshAllState();
       setUiNotice("Applied optimized meal plan cleanly to your cart!");
       cartSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    };
+    try {
+      await runPlan();
     } catch (err) {
-      setUiNotice(err instanceof Error ? err.message : "Failed to apply meal plan");
+      if (!handleBudgetExceededError(err, runPlan)) {
+        setUiNotice(err instanceof Error ? err.message : "Failed to apply meal plan");
+      }
     }
   }
 
@@ -2277,7 +2512,7 @@ export default function HomePage() {
 
   async function handleSwapWithSubstitute(newDishId: string) {
     if (!substitutesDrawer) return;
-    try {
+    const runSwap = async () => {
       await apiFetch(
         `/api/cart/items/${encodeURIComponent(
           substitutesDrawer.oldDishId
@@ -2289,15 +2524,21 @@ export default function HomePage() {
         body: JSON.stringify({
           dish_id: newDishId,
           quantity: 1,
-          allow_budget_override: true,
         }),
       });
       setSubstitutesDrawer(null);
       setPreviewInfo(null);
+      setHighValueStage("IDLE");
+      setBudgetPrompt(null);
       await refreshAllState();
       setUiNotice("Swapped conflicting item with a verified safe substitute!");
+    };
+    try {
+      await runSwap();
     } catch (err) {
-      setUiNotice(err instanceof Error ? err.message : "Substitute swap blocked");
+      if (!handleBudgetExceededError(err, runSwap)) {
+        setUiNotice(err instanceof Error ? err.message : "Substitute swap blocked");
+      }
     }
   }
 
@@ -3139,6 +3380,54 @@ export default function HomePage() {
                 </button>
               </div>
             </div>
+            <div className="md:col-span-5 border-t border-slate-100 pt-3 mt-1 flex flex-wrap items-center gap-2">
+              <span className="font-bold text-slate-600">G2 Taste Memory:</span>
+              <input
+                type="text"
+                value={prefMemory.preferred_cuisines.join(", ")}
+                onChange={(e) =>
+                  setPrefMemory({
+                    ...prefMemory,
+                    preferred_cuisines: e.target.value
+                      .split(",")
+                      .map((x) => x.trim())
+                      .filter(Boolean),
+                  })
+                }
+                placeholder="Preferred cuisines (e.g. South Indian, Biryani)"
+                className="min-w-[200px] flex-1 rounded-xl border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-slate-800"
+              />
+              <select
+                value={prefMemory.preferred_spice ?? ""}
+                onChange={(e) =>
+                  setPrefMemory({
+                    ...prefMemory,
+                    preferred_spice: e.target.value || null,
+                  })
+                }
+                className="rounded-xl border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-slate-800"
+              >
+                <option value="">Any Spice</option>
+                <option value="mild">Mild</option>
+                <option value="medium">Medium</option>
+                <option value="hot">Spicy</option>
+                <option value="extra_hot">Extra Hot</option>
+              </select>
+              <button
+                type="button"
+                onClick={() => void handleSaveMemoryPrefs()}
+                className="rounded-xl bg-teal-600 px-3 py-1.5 font-bold text-white hover:bg-teal-700"
+              >
+                Save Memory
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleResetMemoryPrefs()}
+                className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 font-semibold text-slate-600 hover:bg-slate-100"
+              >
+                Reset Memory
+              </button>
+            </div>
           </form>
         )}
 
@@ -3221,10 +3510,29 @@ export default function HomePage() {
             {activeTab === "delivery" && (
               <div className="space-y-4">
                 <div className="rounded-2xl border border-indigo-100 bg-white p-4 shadow-sm">
-                  <div className="mb-3 flex items-center justify-between">
-                    <h2 className="text-sm font-extrabold text-slate-900">
-                      What&apos;s on your mind in {user.city}?
-                    </h2>
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="text-sm font-extrabold text-slate-900">
+                        What&apos;s on your mind in {user.city}?
+                      </h2>
+                      {ambientContext && (
+                        <span
+                          title={ambientContext.mealPeriodSummary}
+                          className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-bold text-indigo-700"
+                        >
+                          <Clock className="h-3 w-3" />
+                          {ambientContext.mealPeriod} · {ambientContext.localTimeIst}
+                          {ambientContext.weather?.available && (
+                            <span>
+                              · {ambientContext.weather.condition}
+                              {typeof ambientContext.weather.tempC === "number"
+                                ? ` ${ambientContext.weather.tempC}°C`
+                                : ""}
+                            </span>
+                          )}
+                        </span>
+                      )}
+                    </div>
                     {restCuisine !== "All" && (
                       <button
                         type="button"
@@ -3245,7 +3553,7 @@ export default function HomePage() {
                           onClick={() =>
                             setRestCuisine(selected ? "All" : cat.cuisine)
                           }
-                          className={`flex shrink-0 flex-col items-center rounded-2xl border p-2 transition ${
+                          className={`flex w-[92px] shrink-0 flex-col items-center rounded-2xl border p-2 transition ${
                             selected
                               ? "border-indigo-600 bg-indigo-50"
                               : "border-transparent bg-slate-50 hover:border-indigo-200"
@@ -3254,10 +3562,10 @@ export default function HomePage() {
                           <img
                             src={cat.img}
                             alt={cat.label}
-                            className="h-14 w-18 rounded-xl object-cover"
+                            className="h-14 w-[76px] rounded-xl object-cover"
                           />
                           <span
-                            className={`mt-1.5 text-[11px] font-bold ${
+                            className={`mt-1.5 w-full truncate text-center text-[11px] font-bold ${
                               selected ? "text-indigo-700" : "text-slate-700"
                             }`}
                           >
@@ -4030,7 +4338,7 @@ export default function HomePage() {
                           </span>
                         </div>
                         <div>
-                          <strong>MCP Protocol:</strong> 16 Tools Active (Zero-Trust Guardrails)
+                          <strong>MCP Protocol:</strong> 18 Tools Active (Zero-Trust Guardrails)
                         </div>
                         <div className="sm:col-span-2">
                           <strong>Setup:</strong> Configure <code>GOOGLE_GENERATIVE_AI_API_KEY</code> (Google AI Studio) or{" "}
@@ -4701,6 +5009,22 @@ export default function HomePage() {
                     >
                       <ExternalLink className="h-3.5 w-3.5" />
                     </a>
+                    <button
+                      type="button"
+                      onClick={() => void handleRotateGroupLink()}
+                      className="rounded-lg bg-white p-1 text-indigo-700 shadow-sm"
+                      title="Rotate Group Link (invalidate old URL)"
+                    >
+                      <RefreshCw className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleRevokeGroupLink()}
+                      className="rounded-lg bg-white p-1 text-rose-700 shadow-sm"
+                      title="Revoke Group Link"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
                   </div>
                 </div>
               )}
@@ -4760,7 +5084,7 @@ export default function HomePage() {
                   {cart.items.map((item) => (
                     <div
                       key={item.item_id}
-                      className={`flex items-center justify-between gap-2.5 rounded-xl border p-2.5 ${
+                      className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border p-2.5 ${
                         item.conflict_reason
                           ? "border-rose-300 bg-rose-50"
                           : "border-indigo-100 bg-[#F5F7FF]"
@@ -4773,16 +5097,16 @@ export default function HomePage() {
                           className="h-12 w-14 shrink-0 rounded-lg border border-indigo-100 object-cover"
                         />
                       )}
-                      <div className="min-w-0 flex-1">
+                      <div className="min-w-[140px] flex-1">
                         <div className="truncate font-bold text-slate-900">
                           {item.name}
                         </div>
-                        <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
-                          <span>
+                        <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
+                          <span className="whitespace-nowrap">
                             ₹{item.unit_price} × {item.quantity} = ₹
                             {item.line_total}
                           </span>
-                          <span className="rounded bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-700">
+                          <span className="whitespace-nowrap rounded bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-700">
                             by {item.added_by}
                           </span>
                         </div>
@@ -5002,6 +5326,54 @@ export default function HomePage() {
                       )}
                     </div>
                   </div>
+
+                  {/* Explicit Budget Overrun Authorization Banner */}
+                  {budgetPrompt && (
+                    <div className="mb-3 space-y-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">
+                      <div className="flex items-start justify-between gap-2 font-bold">
+                        <span>
+                          Budget Limit Exceeded: ₹{budgetPrompt.projectedTotal} incl. GST/del
+                          (+₹{budgetPrompt.overBy} over ₹{budgetPrompt.activeBudget})
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setBudgetPrompt(null)}
+                          className="text-amber-700 hover:text-amber-900"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                      {budgetPrompt.alternatives.length > 0 && (
+                        <div className="space-y-1">
+                          <div className="text-[10px] font-semibold uppercase tracking-wide text-amber-800">
+                            Safe within-budget options:
+                          </div>
+                          <div className="flex flex-wrap gap-1">
+                            {budgetPrompt.alternatives.map((alt) => (
+                              <button
+                                key={alt.dish_id}
+                                type="button"
+                                onClick={() => {
+                                  setBudgetPrompt(null);
+                                  void handleDirectAddDish(alt.dish_id);
+                                }}
+                                className="rounded-lg border border-amber-300 bg-white px-2 py-1 text-[10px] font-bold text-slate-800 hover:bg-amber-100"
+                              >
+                                {alt.name} (~₹{alt.estimated_total})
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => void handleAuthorizeAndRetryBudget()}
+                        className="w-full rounded-lg bg-indigo-600 px-3 py-1.5 text-[11px] font-extrabold text-white hover:bg-indigo-700"
+                      >
+                        Explicitly Authorize ₹{budgetPrompt.projectedTotal} for This Cart
+                      </button>
+                    </div>
+                  )}
 
                   {/* GST-Inclusive Budget Meter & Alert */}
                   {cart.budget_status && cart.budget_status.budget > 0 && (
@@ -5272,17 +5644,27 @@ export default function HomePage() {
                       <div className="text-slate-700">
                         Delivering to: <strong>{user.address}</strong>
                       </div>
+                      {previewInfo.requires_high_value_confirmation && (
+                        <div className="rounded-lg border border-amber-300 bg-amber-50 p-2 text-[11px] font-semibold text-amber-900">
+                          {highValueStage === "SECOND_STEP"
+                            ? `Step 2 of 2: Click below to record your separate explicit approval for ₹${previewInfo.total_amount} (> ₹2,000) and place the order.`
+                            : `High-Value Safeguard (> ₹2,000): Order total ₹${previewInfo.total_amount} requires two separate confirmation clicks before checkout.`}
+                        </div>
+                      )}
                       <button
                         type="button"
-                        onClick={() =>
-                          handleDirectPlaceOrder(
-                            previewInfo.requires_high_value_confirmation
-                          )
-                        }
-                        className="w-full rounded-xl bg-teal-600 py-2.5 text-sm font-extrabold text-white shadow-sm hover:bg-teal-700"
+                        onClick={() => void handleDirectPlaceOrder()}
+                        className={`w-full rounded-xl py-2.5 text-sm font-extrabold text-white shadow-sm ${
+                          previewInfo.requires_high_value_confirmation &&
+                          highValueStage === "SECOND_STEP"
+                            ? "bg-indigo-700 hover:bg-indigo-800"
+                            : "bg-teal-600 hover:bg-teal-700"
+                        }`}
                       >
                         {previewInfo.requires_high_value_confirmation
-                          ? `Confirm High Value (₹${previewInfo.total_amount} > ₹2,000) & Place`
+                          ? highValueStage === "SECOND_STEP"
+                            ? `Final High-Value Confirm & Place (₹${previewInfo.total_amount})`
+                            : `Review High-Value Safeguard (₹${previewInfo.total_amount} > ₹2,000)`
                           : `Place Order (₹${previewInfo.total_amount})`}
                       </button>
                     </div>
@@ -5297,7 +5679,11 @@ export default function HomePage() {
       {/* Floating Bottom-Right Genie AI Assistant Launcher & Popup Drawer */}
       <div
         className={`fixed right-4 z-50 sm:right-6 ${
-          totalCartItems > 0 ? "bottom-20 lg:bottom-6" : "bottom-5 lg:bottom-6"
+          totalCartItems > 0 && !isCartInView ? "bottom-20 lg:bottom-6" : "bottom-5 lg:bottom-6"
+        } ${
+          !showFloatingGenie && (isCartInView || activeTab === "chat")
+            ? "hidden lg:block"
+            : ""
         }`}
       >
         {showFloatingGenie && (
@@ -5588,8 +5974,8 @@ export default function HomePage() {
         </div>
       </div>
 
-      {/* Mobile Sticky Bottom Cart Bar */}
-      {totalCartItems > 0 && cart && (
+      {/* Mobile Sticky Bottom Cart Bar (auto-hides when user scrolls into the Cart section) */}
+      {totalCartItems > 0 && cart && !isCartInView && (
         <div className="fixed bottom-0 left-0 right-0 z-40 border-t border-indigo-200 bg-white px-4 py-2.5 shadow-lg lg:hidden">
           <div className="mx-auto flex max-w-7xl items-center justify-between gap-3">
             <div>

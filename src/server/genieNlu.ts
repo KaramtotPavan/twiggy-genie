@@ -1003,8 +1003,19 @@ export function parseSearchFilters(text: string): {
       queryParts.push(remainingFoodTerms.join(" "));
     }
   }
+  const isSemanticTextureOrMood =
+    /\b(?:crispy|crunchy|comfort|comforting|homely|homestyle|reminds?\s+me\s+of\s+home)\b/i.test(
+      lower
+    );
+  if (isSemanticTextureOrMood) {
+    hasFoodSignal = true;
+    if (/\b(?:crispy|crunchy)\b/i.test(lower)) queryParts.push("crispy");
+    if (/\b(?:comfort|comforting|homely|homestyle|reminds?\s+me\s+of\s+home)\b/i.test(lower)) {
+      queryParts.push("comfort");
+    }
+  }
   if (queryParts.length > 0) {
-    args.query = queryParts.join(" ");
+    args.query = Array.from(new Set(queryParts)).join(" ");
   }
 
   if (/\bhigh[- ]?protein\b|\bprotein[- ]?rich\b|\bgym\b/i.test(lower)) {
@@ -1071,12 +1082,15 @@ export function classifyUserIntent(rawText: string, ctx: NluContext): GenieInten
   const { normalized } = correctTypos(rawText);
   const lower = normalized.toLowerCase().trim();
 
-  // Discussion / hypothetical guard: never trigger mutating intents from questions or explicit "don't order"
+  // Discussion / hypothetical / non-confirm guard: never trigger mutating intents from questions, deferrals, or qualified "yes, but change..."
   if (
-    /^\s*(?:what\s+happens\s+if|what\s+would\s+happen\s+if|what\s+if|suppose\s+i|how\s+much\s+would|why\s+can'?t)\b/i.test(
+    /^\s*(?:what\s+happens\s+if|what\s+would\s+happen\s+if|what\s+if|suppose\s+i|how\s+much\s+would|why\s+can'?t|can\s+you\s+confirm\s+(?:the\s+)?(?:total|price|bill|eta|items)|are\s+you\s+sure)\b/i.test(
       lower
     ) ||
-    /\b(?:don'?t\s+(?:order|add|place|cancel|change)|do\s+not\s+(?:order|add|place|cancel|change)|not\s+yet|just\s+asking)\b/i.test(
+    /\b(?:don'?t\s+(?:order|add|place|cancel|change|confirm)|do\s+not\s+(?:order|add|place|cancel|change|confirm)|not\s+(?:yet|ready\s+to\s+(?:confirm|order|place))|maybe\s+later|changed\s+my\s+mind|change\s+my\s+mind|was\s+(?:just\s+)?asking|just\s+(?:asking|checking)|never\s+mind)\b/i.test(
+      lower
+    ) ||
+    /\b(?:but\s+(?:change|edit|update|add|remove|wait|not|check|make|reduce|increase|hold)|before\s+(?:placing|ordering|confirming)|after\s+(?:i|we)\s+\w+|once\s+(?:i|we)\s+\w+|until\s+(?:i|we)\s+\w+)\b/i.test(
       lower
     )
   ) {
@@ -1295,10 +1309,11 @@ export function classifyUserIntent(rawText: string, ctx: NluContext): GenieInten
     }
   }
 
-  // 6. Confirm / Place pending order
+  // 6. Confirm / Place pending order (never on questions ending in "?")
   if (
-    CONFIRMATION_RE.test(lower) ||
-    /\b(i said|already said|told you)\b.*\b(confirm|order|place|yes)\b/i.test(lower)
+    !lower.endsWith("?") &&
+    (CONFIRMATION_RE.test(lower) ||
+      /\b(i said|already said|told you)\b.*\b(confirm|order|place|yes)\b/i.test(lower))
   ) {
     return { kind: "CONFIRM_PENDING" };
   }
@@ -1346,11 +1361,12 @@ export function classifyUserIntent(rawText: string, ctx: NluContext): GenieInten
     return { kind: "PROFILE_AND_GROUP" };
   }
 
-  // 10. Track live delivery partner / order status
+  // 10. Track live delivery partner / order status (never intercept "cart status")
   if (
     /\b(track|status|where is my order|where is my rider|where is my food|delivery partner|rider|location|how far|speed|km|reaching|eta|how long)\b/i.test(
       lower
     ) &&
+    !/\b(cart|basket)\b/i.test(lower) &&
     !/\b(under|below|within)\s*\d+\s*min/i.test(lower)
   ) {
     return { kind: "TRACK_ORDER" };

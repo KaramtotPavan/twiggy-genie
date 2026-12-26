@@ -1,4 +1,6 @@
 import "dotenv/config";
+import fs from "node:fs";
+import path from "node:path";
 import net from "node:net";
 import { spawn, type ChildProcess } from "node:child_process";
 import { startLocalPostgres, type LocalPgHandle } from "./local-pg";
@@ -46,14 +48,20 @@ async function main() {
 
   const children: ChildProcess[] = [];
 
-  const apiProc = spawn("npx", ["tsx", "src/server/index.ts"], {
+  const binExt = process.platform === "win32" ? ".cmd" : "";
+  const localTsx = path.resolve(process.cwd(), "node_modules", ".bin", `tsx${binExt}`);
+  const localNext = path.resolve(process.cwd(), "node_modules", ".bin", `next${binExt}`);
+  const apiBin = fs.existsSync(localTsx) ? `"${localTsx}"` : "npx tsx";
+  const nextBin = fs.existsSync(localNext) ? `"${localNext}"` : "npx next";
+
+  const apiProc = spawn(apiBin, ["src/server/index.ts"], {
     stdio: "inherit",
     shell: true,
     env: process.env,
   });
   children.push(apiProc);
 
-  const webProc = spawn("npx", ["next", "start", "-p", "3000"], {
+  const webProc = spawn(nextBin, ["start", "-p", "3000"], {
     stdio: "inherit",
     shell: true,
     env: process.env,

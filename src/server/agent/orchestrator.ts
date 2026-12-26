@@ -23,7 +23,7 @@ import {
   extractUserText,
   persistConversationTurn,
 } from "./memoryManager";
-import { analyzeActionPolicy } from "./policyEngine";
+import { analyzeActionPolicy, isBudgetAuthorizeApprovalText } from "./policyEngine";
 import { runGuidedFallbackTurn } from "./fallbackResponder";
 
 export interface AgentChatContextUser {
@@ -47,7 +47,9 @@ export interface AgentChatRequest {
   cartItemCount: number;
   pendingConfirmation: {
     id: string;
+    totalAmount?: number;
     requiresHighValueConfirmation: boolean;
+    highValueSecondConfirmed?: boolean;
   } | null;
   usualOrders: Array<{
     dishId: string;
@@ -55,6 +57,8 @@ export interface AgentChatRequest {
     restaurantName: string;
     lastPrice: number;
   }>;
+  preferenceMemory?: Record<string, unknown>;
+  ambientContext?: Record<string, unknown> | null;
   modelCandidatesOverride?: LlmModelCandidate[];
 }
 
@@ -124,6 +128,8 @@ export async function orchestrateGenieChat(req: AgentChatRequest): Promise<Respo
     cartItemCount,
     pendingConfirmation,
     usualOrders,
+    preferenceMemory,
+    ambientContext,
   } = req;
 
   const lastUserMsg = [...messages].reverse().find((m) => m.role === "user");
@@ -219,16 +225,40 @@ export async function orchestrateGenieChat(req: AgentChatRequest): Promise<Respo
 
     const memoryBlock = buildMemoryPromptBlock(conv.memory, history.latestTurnDishes);
 
+    const savedPref = (preferenceMemory?.saved_preferences as Record<string, unknown> | undefined) ?? {};
+    const savedPrefLines = [
+      Array.isArray(savedPref.preferred_cuisines) && savedPref.preferred_cuisines.length > 0
+        ? `Saved cuisines: ${(savedPref.preferred_cuisines as string[]).join(", ")}`
+        : "",
+      typeof savedPref.preferred_spice === "string" && savedPref.preferred_spice
+        ? `Saved spice preference: ${savedPref.preferred_spice}`
+        : "",
+      Array.isArray(savedPref.avoid_ingredients) && savedPref.avoid_ingredients.length > 0
+        ? `Avoid ingredients preference: ${(savedPref.avoid_ingredients as string[]).join(", ")}`
+        : "",
+    ]
+      .filter(Boolean)
+      .join(" | ");
+    const ambientLine = ambientContext
+      ? `Ambient Context: ${ambientContext.localTimeIst ?? ""} (${ambientContext.mealPeriod ?? ""})${
+          ambientContext.weather &&
+          typeof ambientContext.weather === "object" &&
+          (ambientContext.weather as Record<string, unknown>).available
+            ? ` · Weather ${(ambientContext.weather as Record<string, unknown>).condition} ${(ambientContext.weather as Record<string, unknown>).tempC ?? ""}°C`
+            : ""
+        }`
+      : "";
+
     const systemPrompt = `You are Twiggy Genie, an intelligent, warm, natural conversational AI assistant (like ChatGPT combined with a safe MCP food-ordering specialist).
 
 USER PROFILE & SESSION MEMORY:
 - User: ${user.name} | City: ${user.city} (Cuisines: ${CITY_CUISINES[user.city] ?? "Indian specialties"}) | Address: ${user.address}
 - Dietary Lock: ${user.diet.toUpperCase()} | Blocked Allergens: ${user.allergens.join(", ") || "none"} | Saved Budget: ₹${user.budget}
-- Pending Checkout Preview: ${pendingConfirmation ? `${pendingConfirmation.id} (requires_high_value=${pendingConfirmation.requiresHighValueConfirmation})` : "none"}
+- Pending Checkout Preview: ${pendingConfirmation ? `${pendingConfirmation.id} (total=₹${pendingConfirmation.totalAmount ?? "?"}, requires_high_value=${pendingConfirmation.requiresHighValueConfirmation}, second_confirmed=${Boolean(pendingConfirmation.highValueSecondConfirmed)})` : "none"}
 - Active Cart Items: ${cartItemCount}
 - ${groupSummary}
 - ${usualSummary}
-${memoryBlock}
+${savedPrefLines ? `- Persistent G2 Memory: ${savedPrefLines}\n` : ""}${ambientLine ? `- ${ambientLine}\n` : ""}${memoryBlock}
 
 CONVERSATIONAL INTELLIGENCE RULES (CRITICAL):
 1. Converse naturally! Answer ANY topic genuinely—philosophy/AI ("What do you think about AI replacing jobs?"), personal feelings ("My girlfriend is angry with me"), humor ("Tell me a joke"), casual greetings, or incomplete fragments ("Mera", "Naku")—without calling commerce tools or steering into food ordering unless the user asks about food.
@@ -255,18 +285,46 @@ CONVERSATIONAL INTELLIGENCE RULES (CRITICAL):
     for (const candidate of modelCandidates) {
       try {
         const allTools = await mcpClient.tools();
+        const canAuthorizeBudget =
+          !policy.explicitDoNotOrder &&
+          !policy.isHypotheticalOrQuestionAboutAction &&
+          (Boolean(conv.memory.pendingAction?.startsWith("authorize_budget:")) ||
+            isBudgetAuthorizeApprovalText(lastUserText));
+        const highValueReadyToPlace =
+          !pendingConfirmation?.requiresHighValueConfirmation ||
+          Boolean(pendingConfirmation.highValueSecondConfirmed) ||
+          history.lastAssistantAskedHighValue ||
+          conv.memory.pendingAction === "confirm_high_value_second";
+        const canConfirmHighValue =
+          Boolean(pendingConfirmation?.requiresHighValueConfirmation) &&
+          !pendingConfirmation?.highValueSecondConfirmed &&
+          (history.lastAssistantAskedHighValue ||
+            conv.memory.pendingAction === "confirm_high_value_second") &&
+          policy.explicitAffirmationToPlaceOrder;
         const canPlaceOrder =
-          Boolean(pendingConfirmation) && policy.explicitAffirmationToPlaceOrder;
+          Boolean(pendingConfirmation) &&
+          policy.explicitAffirmationToPlaceOrder &&
+          highValueReadyToPlace;
         const canCancelOrder = policy.explicitCancelCommand;
 
         const filteredTools = Object.fromEntries(
           Object.entries(allTools)
             .filter(([name]) => {
               if (name === "place_order" && !canPlaceOrder) return false;
+              if (name === "confirm_high_value_order" && !canConfirmHighValue) return false;
+              if (name === "authorize_budget_increase" && !canAuthorizeBudget) return false;
               if (name === "cancel_order" && !canCancelOrder) return false;
               if (
                 (policy.isHypotheticalOrQuestionAboutAction || policy.explicitDoNotOrder) &&
-                ["add_to_cart", "remove_from_cart", "update_quantity", "place_order", "cancel_order"].includes(name)
+                [
+                  "add_to_cart",
+                  "remove_from_cart",
+                  "update_quantity",
+                  "authorize_budget_increase",
+                  "confirm_high_value_order",
+                  "place_order",
+                  "cancel_order",
+                ].includes(name)
               ) {
                 return false;
               }
@@ -316,8 +374,9 @@ CONVERSATIONAL INTELLIGENCE RULES (CRITICAL):
               return {
                 activeTools: Object.keys(filteredTools).filter(
                   (t) =>
-                    (previewed ? t !== "place_order" : true) &&
-                    (cancelled ? t !== "cancel_order" : true)
+                    (previewed
+                      ? t !== "place_order" && t !== "confirm_high_value_order"
+                      : true) && (cancelled ? t !== "cancel_order" : true)
                 ),
               };
             }
@@ -496,8 +555,12 @@ CONVERSATIONAL INTELLIGENCE RULES (CRITICAL):
           mcpClient,
           hasPendingConfirmation: Boolean(pendingConfirmation),
           pendingConfId: pendingConfirmation?.id ?? null,
+          pendingTotalAmount: pendingConfirmation?.totalAmount ?? null,
           pendingRequiresHighValue: Boolean(pendingConfirmation?.requiresHighValueConfirmation),
+          pendingHighValueSecondConfirmed: Boolean(pendingConfirmation?.highValueSecondConfirmed),
           usualOrders,
+          preferenceMemory,
+          ambientContext,
           hasOrders: usualOrders.length > 0,
           hasCartItems: cartItemCount > 0,
           latestTurnDishes: history.latestTurnDishes,

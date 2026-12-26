@@ -25,11 +25,107 @@ import {
   sumMealNutrition,
 } from "./nutrition";
 import { startOrderSimulation, stopOrderSimulation } from "./orderSimulator";
+import { buildAmbientContext } from "./contextService";
 
 export const HIGH_VALUE_THRESHOLD = 2000;
 export const POLICY_VERSION = "1.2.0";
 export const CONFIRMATION_TTL_SECONDS = 300;
 const CONFIRMATION_TTL_MS = CONFIRMATION_TTL_SECONDS * 1000;
+
+export interface UserPreferenceMemory {
+  preferred_cuisines: string[];
+  preferred_spice: string | null;
+  avoid_ingredients: string[];
+  disliked_dishes: string[];
+  dietary_notes: string | null;
+  favorite_meal_slots: string[];
+  typical_budget: number | null;
+}
+
+const DEFAULT_PREF_MEMORY: UserPreferenceMemory = {
+  preferred_cuisines: [],
+  preferred_spice: null,
+  avoid_ingredients: [],
+  disliked_dishes: [],
+  dietary_notes: null,
+  favorite_meal_slots: [],
+  typical_budget: null,
+};
+
+function parsePreferenceMemoryJson(raw: unknown): UserPreferenceMemory {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return { ...DEFAULT_PREF_MEMORY };
+  }
+  const obj = raw as Record<string, unknown>;
+  const cleanStrArr = (v: unknown) =>
+    Array.isArray(v)
+      ? Array.from(
+          new Set(
+            v
+              .map((x) => (typeof x === "string" ? x.trim().slice(0, 60) : ""))
+              .filter(Boolean)
+          )
+        ).slice(0, 12)
+      : [];
+  const typicalBudget =
+    typeof obj.typical_budget === "number" &&
+    Number.isFinite(obj.typical_budget) &&
+    obj.typical_budget > 0
+      ? Math.round(obj.typical_budget)
+      : null;
+
+  return {
+    preferred_cuisines: cleanStrArr(obj.preferred_cuisines),
+    preferred_spice:
+      typeof obj.preferred_spice === "string" && obj.preferred_spice.trim()
+        ? obj.preferred_spice.trim().slice(0, 32)
+        : null,
+    avoid_ingredients: cleanStrArr(obj.avoid_ingredients),
+    disliked_dishes: cleanStrArr(obj.disliked_dishes),
+    dietary_notes:
+      typeof obj.dietary_notes === "string" && obj.dietary_notes.trim()
+        ? obj.dietary_notes.trim().slice(0, 160)
+        : null,
+    favorite_meal_slots: cleanStrArr(obj.favorite_meal_slots),
+    typical_budget: typicalBudget,
+  };
+}
+
+export function resolveEffectiveCartBudget(
+  userBudget: number,
+  cart: {
+    restaurantId: string | null;
+    authorizedBudgetCap?: number | null;
+    authorizedBudgetScope?: string | null;
+    authorizedBudgetCartVersion?: number | null;
+  } | null | undefined,
+  targetRestaurantId?: string | null
+): {
+  effectiveBudget: number;
+  authorizedCap: number | null;
+  authorizedScope: string | null;
+} {
+  if (!userBudget || userBudget <= 0) {
+    return { effectiveBudget: 0, authorizedCap: null, authorizedScope: null };
+  }
+  const cap = cart?.authorizedBudgetCap ?? null;
+  const scope = cart?.authorizedBudgetScope ?? null;
+  if (
+    cap &&
+    cap > userBudget &&
+    (scope === "SESSION" ||
+      !cart?.restaurantId ||
+      !targetRestaurantId ||
+      cart.restaurantId === targetRestaurantId)
+  ) {
+    return {
+      effectiveBudget: cap,
+      authorizedCap: cap,
+      authorizedScope: scope ?? "SINGLE_CART",
+    };
+  }
+  return { effectiveBudget: userBudget, authorizedCap: null, authorizedScope: null };
+}
 
 export interface SafetyCheckEntry {
   code: string;
@@ -620,6 +716,7 @@ export async function searchRestaurants(
 ) {
   const { user, participants, effectiveDiet, effectiveAllergens } =
     await getUserSafetyEnvelope(userId);
+  const ambient = await buildAmbientContext(user.city, user.lat, user.lng).catch(() => null);
 
   const vegOnly = Boolean(rawInput.veg_only ?? rawInput.vegOnly);
   const jainOnly = Boolean(rawInput.jain_only ?? rawInput.jainOnly);
@@ -1108,6 +1205,7 @@ export async function searchRestaurants(
     exact_matches_count: limitedExact.length,
     exact_matches: limitedExact,
     near_misses: nearMisses,
+    ambient_context: ambient,
     guardrail_summary: {
       prompt_injections_sanitized: sanitizedCount,
       unsafe_dishes_filtered: blockedUnsafeCount,
@@ -1346,11 +1444,15 @@ export async function viewCart(userId: string) {
       nutrition_summary: sumMealNutrition([], Math.max(1, 1 + participants.length)),
       budget_status: {
         budget: user.budget,
+        effective_budget: resolveEffectiveCartBudget(user.budget, cart, null).effectiveBudget,
+        authorized_cap: resolveEffectiveCartBudget(user.budget, cart, null).authorizedCap,
+        authorized_scope: resolveEffectiveCartBudget(user.budget, cart, null).authorizedScope,
         subtotal: 0,
         total_amount: 0,
         gst_and_delivery: 0,
         over_budget_by: 0,
         within_budget: true,
+        within_authorized_budget: true,
       },
       group_split: computeGroupBillSplit(
         user.name,
@@ -1380,8 +1482,13 @@ export async function viewCart(userId: string) {
     loyaltyDiscount: loyaltyCalc.loyaltyDiscount,
     totalAmount: payableTotal,
   };
+  const budgetInfo = resolveEffectiveCartBudget(user.budget, cart, cart.restaurantId);
+  const activeBudgetCap =
+    budgetInfo.effectiveBudget > 0 ? budgetInfo.effectiveBudget : user.budget;
   const overBudgetBy =
     user.budget > 0 ? Math.max(0, pricing.totalAmount - user.budget) : 0;
+  const exceedsAuthorizedBudget =
+    activeBudgetCap > 0 && pricing.totalAmount > activeBudgetCap;
   const maxPrep = Math.max(...cart.items.map((i) => i.dish.prepTimeMin));
   const etaMinutes = cart.restaurant
     ? calculateDeliveryEtaMinutes(
@@ -1505,11 +1612,15 @@ export async function viewCart(userId: string) {
     ),
     budget_status: {
       budget: user.budget,
+      effective_budget: activeBudgetCap,
+      authorized_cap: budgetInfo.authorizedCap,
+      authorized_scope: budgetInfo.authorizedScope,
       subtotal: pricing.subtotal,
       total_amount: pricing.totalAmount,
       gst_and_delivery: pricing.taxes + pricing.deliveryFee,
       over_budget_by: overBudgetBy,
       within_budget: overBudgetBy === 0,
+      within_authorized_budget: !exceedsAuthorizedBudget,
     },
     group_split: computeGroupBillSplit(
       user.name,
@@ -1597,6 +1708,53 @@ export interface AddToCartInput {
   notes?: string;
 }
 
+export async function authorizeCartBudgetIncrease(
+  userId: string,
+  input: { max_total: number; scope?: "SINGLE_CART" | "SESSION"; reason?: string }
+) {
+  const maxTotal = Math.round(Number(input.max_total));
+  if (!Number.isFinite(maxTotal) || maxTotal < 1 || maxTotal > 100000) {
+    throw new ValidationError(
+      "max_total must be a valid INR amount between 1 and 100000.",
+      "INVALID_BUDGET_CAP",
+      400
+    );
+  }
+  const scope = input.scope === "SESSION" ? "SESSION" : "SINGLE_CART";
+  const reason = (input.reason ?? "User explicitly authorized higher cart cap").trim().slice(0, 160);
+  const { user, cart } = await getUserSafetyEnvelope(userId);
+  const ensuredCart =
+    cart ?? (await prisma.cart.create({ data: { userId } }));
+
+  const updated = await prisma.cart.update({
+    where: { id: ensuredCart.id },
+    data: {
+      authorizedBudgetCap: maxTotal,
+      authorizedBudgetScope: scope,
+      authorizedBudgetCartVersion: ensuredCart.cartVersion,
+      authorizedBudgetReason: reason,
+    },
+  });
+
+  await recordGuardrailEvent(
+    userId,
+    "BUDGET_AUTHORIZED",
+    "WARNED",
+    `User explicitly authorized ${scope} budget ceiling ₹${maxTotal} (saved budget ₹${user.budget}). Reason: ${reason}`
+  );
+
+  const refreshed = await viewCart(userId);
+  eventBus.emitUserEvent(userId, "CART_UPDATED", refreshed);
+  return {
+    authorized_cap: maxTotal,
+    base_budget: user.budget,
+    scope,
+    cart_version: updated.cartVersion,
+    reason,
+    cart: refreshed,
+  };
+}
+
 export async function addToCart(
   userId: string,
   rawInput: AddToCartInput,
@@ -1606,9 +1764,6 @@ export async function addToCart(
   const quantity = Math.trunc(Number(rawInput.quantity));
   const replaceRestaurant = Boolean(
     rawInput.replace_restaurant ?? rawInput.replaceRestaurant
-  );
-  const allowBudgetOverride = Boolean(
-    rawInput.allow_budget_override ?? rawInput.allowBudgetOverride
   );
   const notes = (rawInput.notes ?? "").trim();
 
@@ -1640,12 +1795,25 @@ export async function addToCart(
 
   // Handle quantity === 0 (remove item)
   if (quantity === 0) {
-    await prisma.cartItem.deleteMany({
-      where: { cartId: cart.id, dishId, addedBy },
-    });
-    await prisma.cart.update({
-      where: { id: cart.id },
-      data: { cartVersion: { increment: 1 } },
+    await prisma.$transaction(async (tx) => {
+      await tx.cartItem.deleteMany({
+        where: { cartId: cart!.id, dishId, addedBy },
+      });
+      const remaining = await tx.cartItem.count({ where: { cartId: cart!.id } });
+      await tx.cart.update({
+        where: { id: cart!.id },
+        data: {
+          cartVersion: { increment: 1 },
+          ...(remaining === 0 && cart!.authorizedBudgetScope !== "SESSION"
+            ? {
+                authorizedBudgetCap: null,
+                authorizedBudgetScope: null,
+                authorizedBudgetCartVersion: null,
+                authorizedBudgetReason: null,
+              }
+            : {}),
+        },
+      });
     });
     await refreshCartConflicts(
       cart.id,
@@ -1737,9 +1905,22 @@ export async function addToCart(
       );
     }
     await prisma.cartItem.deleteMany({ where: { cartId: cart.id } });
+    if (cart.authorizedBudgetScope !== "SESSION") {
+      await prisma.cart.update({
+        where: { id: cart.id },
+        data: {
+          authorizedBudgetCap: null,
+          authorizedBudgetScope: null,
+          authorizedBudgetCartVersion: null,
+          authorizedBudgetReason: null,
+        },
+      });
+      cart.authorizedBudgetCap = null;
+      cart.authorizedBudgetScope = null;
+    }
   }
 
-  // Projected GST & delivery-inclusive total check against user.budget
+  // Projected GST & delivery-inclusive total check against active authorized budget
   const existingOtherItems =
     cart.restaurantId === dish.restaurantId
       ? cart.items.filter((i) => !(i.dishId === dishId && i.addedBy === addedBy))
@@ -1750,25 +1931,105 @@ export async function addToCart(
   );
   const projectedSubtotal = otherSubtotal + dish.price * quantity;
   const projectedPricing = computeCartPricing(projectedSubtotal);
+  const budgetContext = resolveEffectiveCartBudget(
+    user.budget,
+    cart,
+    dish.restaurantId
+  );
+  const activeBudgetCap = budgetContext.effectiveBudget;
 
   if (
-    addedBy === "Self" &&
     user.budget > 0 &&
-    projectedPricing.totalAmount > user.budget &&
-    !allowBudgetOverride
+    activeBudgetCap > 0 &&
+    projectedPricing.totalAmount > activeBudgetCap
   ) {
-    const overBy = projectedPricing.totalAmount - user.budget;
+    const overBy = projectedPricing.totalAmount - activeBudgetCap;
+    const maxSafeSubtotal = Math.max(
+      40,
+      Math.floor((activeBudgetCap - 19) / 1.05) - otherSubtotal
+    );
+    const sameKitchenCandidates = await prisma.dish.findMany({
+      where: {
+        isAvailable: true,
+        id: { not: dish.id },
+        price: { lte: Math.max(40, Math.floor(maxSafeSubtotal / Math.max(1, quantity))) },
+        restaurant: {
+          city: { equals: user.city, mode: "insensitive" },
+          isOpen: true,
+          ...(cart.restaurantId === dish.restaurantId && existingOtherItems.length > 0
+            ? { id: dish.restaurantId }
+            : {}),
+        },
+      },
+      include: { restaurant: true },
+      orderBy: [{ rating: "desc" }, { price: "asc" }],
+      take: 25,
+    });
+    const safeAlternatives = sameKitchenCandidates
+      .filter((cand) => dishMatchesDiet(cand, effectiveDiet))
+      .filter((cand) => checkDishAllergens(cand, effectiveAllergens).safe)
+      .slice(0, 3)
+      .map((cand) => ({
+        dish_id: cand.id,
+        name: cand.name,
+        restaurant_id: cand.restaurantId,
+        restaurant_name: cand.restaurant.name,
+        price: cand.price,
+        estimated_total: computeCartPricing(otherSubtotal + cand.price * quantity).totalAmount,
+      }));
+
     await recordGuardrailEvent(
       userId,
       "BUDGET_EXCEEDED",
-      "WARNED",
-      `Total bill ₹${projectedPricing.totalAmount} (subtotal ₹${projectedSubtotal} + ₹${projectedPricing.taxes} GST + ₹${projectedPricing.deliveryFee} delivery) exceeds budget ₹${user.budget} by ₹${overBy} while adding ${quantity}x ${dish.name}.`
+      "BLOCKED",
+      `Total bill ₹${projectedPricing.totalAmount} (subtotal ₹${projectedSubtotal} + ₹${projectedPricing.taxes} GST + ₹${projectedPricing.deliveryFee} delivery) exceeds active cap ₹${activeBudgetCap} by ₹${overBy} (${addedBy}).`
     );
     throw new ValidationError(
-      `Adding ${quantity}x "${dish.name}" brings your total bill (incl. GST & delivery) to ₹${projectedPricing.totalAmount} (subtotal ₹${projectedSubtotal} + ₹${projectedPricing.taxes} GST + ₹${projectedPricing.deliveryFee} delivery), which exceeds your saved ₹${user.budget} budget by ₹${overBy}. Ask the user before retrying with allow_budget_override: true.`,
+      `Adding ${quantity}x "${dish.name}" brings your total bill (incl. GST & delivery) to ₹${projectedPricing.totalAmount} (subtotal ₹${projectedSubtotal} + ₹${projectedPricing.taxes} GST + ₹${projectedPricing.deliveryFee} delivery), exceeding the active ₹${activeBudgetCap} budget by ₹${overBy}.${safeAlternatives.length > 0 ? ` Safe alternatives within budget: ${safeAlternatives.map((a) => `${a.name} (est. total ₹${a.estimated_total})`).join(", ")}.` : ""} Ask the user for explicit approval to authorize ₹${projectedPricing.totalAmount} via authorize_budget_increase before retrying.`,
       "BUDGET_EXCEEDED",
-      400
+      400,
+      {
+        projected_total: projectedPricing.totalAmount,
+        subtotal: projectedSubtotal,
+        taxes: projectedPricing.taxes,
+        delivery_fee: projectedPricing.deliveryFee,
+        active_budget: activeBudgetCap,
+        base_budget: user.budget,
+        over_by: overBy,
+        dish_id: dish.id,
+        dish_name: dish.name,
+        quantity,
+        safe_alternatives: safeAlternatives,
+      }
     );
+  }
+
+  if (addedBy !== "Self") {
+    const guestProfile = participants.find(
+      (p) => p.guestName.toLowerCase() === addedBy.toLowerCase()
+    );
+    if (guestProfile?.budget && guestProfile.budget > 0) {
+      const guestOtherSubtotal = existingOtherItems
+        .filter((i) => i.addedBy.toLowerCase() === addedBy.toLowerCase())
+        .reduce((sum, i) => sum + i.dish.price * i.quantity, 0);
+      const guestProjectedTotal = computeCartPricing(
+        guestOtherSubtotal + dish.price * quantity
+      ).totalAmount;
+      if (guestProjectedTotal > guestProfile.budget) {
+        const guestOver = guestProjectedTotal - guestProfile.budget;
+        await recordGuardrailEvent(
+          userId,
+          "GUEST_BUDGET_EXCEEDED",
+          "BLOCKED",
+          `${addedBy}'s selection brings their share to ₹${guestProjectedTotal}, exceeding guest budget ₹${guestProfile.budget} by ₹${guestOver}.`
+        );
+        throw new ValidationError(
+          `${addedBy}'s items (₹${guestProjectedTotal} incl. GST/delivery) exceed their ₹${guestProfile.budget} guest limit by ₹${guestOver}.`,
+          "GUEST_BUDGET_EXCEEDED",
+          400
+        );
+      }
+    }
   }
 
   await prisma.$transaction([
@@ -1818,6 +2079,43 @@ export async function createOrGetGroupShareCode(userId: string) {
   return { share_code: cart.shareCode, cart_id: cart.id };
 }
 
+export async function rotateGroupShareCode(userId: string) {
+  await getUserSafetyEnvelope(userId);
+  let cart = await prisma.cart.findUnique({ where: { userId } });
+  if (!cart) {
+    cart = await prisma.cart.create({ data: { userId } });
+  }
+  const updated = await prisma.cart.update({
+    where: { id: cart.id },
+    data: { shareCode: generateShareCode() },
+  });
+  await recordGuardrailEvent(
+    userId,
+    "GROUP_LINK_ROTATED",
+    "WARNED",
+    "Host rotated group order invite link; old share link is now invalid."
+  );
+  return { share_code: updated.shareCode, cart_id: updated.id };
+}
+
+export async function revokeGroupShareCode(userId: string) {
+  await getUserSafetyEnvelope(userId);
+  const cart = await prisma.cart.findUnique({ where: { userId } });
+  if (cart?.shareCode) {
+    await prisma.cart.update({
+      where: { id: cart.id },
+      data: { shareCode: null },
+    });
+    await recordGuardrailEvent(
+      userId,
+      "GROUP_LINK_REVOKED",
+      "WARNED",
+      "Host revoked public group order invite link."
+    );
+  }
+  return { share_code: null, revoked: true };
+}
+
 export async function getGroupCartByShareCode(shareCode: string) {
   const cart = await prisma.cart.findUnique({
     where: { shareCode },
@@ -1831,7 +2129,45 @@ export async function getGroupCartByShareCode(shareCode: string) {
   if (!cart) {
     throw new ValidationError("Group order link not found.", "GROUP_NOT_FOUND", 404);
   }
-  return viewCart(cart.userId);
+  const fullCart = await viewCart(cart.userId);
+  const hostFirstName = (cart.user.name.trim().split(/\s+/)[0] || "Host").slice(0, 24);
+  return {
+    ...fullCart,
+    is_public_group_view: true,
+    effective_group_constraints: {
+      ...fullCart.effective_group_constraints,
+      participants: fullCart.effective_group_constraints.participants.map((p, idx) =>
+        idx === 0
+          ? {
+              guest_name: `${hostFirstName} (Host)`,
+              diet: p.diet,
+              allergens: p.allergens,
+              budget: null,
+            }
+          : p
+      ),
+    },
+    loyalty: {
+      user_points: 0,
+      redeem_enabled: false,
+      points_redeemed: fullCart.loyalty.points_redeemed,
+      loyalty_discount: fullCart.loyalty.loyalty_discount,
+      potential_discount_inr: 0,
+      points_to_earn: fullCart.loyalty.points_to_earn,
+    },
+    sustainability: {
+      prefer_ev_delivery: fullCart.sustainability.prefer_ev_delivery,
+      no_cutlery_default: fullCart.sustainability.no_cutlery_default,
+      delivery_instructions: null,
+      estimated_co2_saved_grams: fullCart.sustainability.estimated_co2_saved_grams,
+    },
+    budget_status: {
+      ...fullCart.budget_status,
+      budget: 0,
+      effective_budget: 0,
+      authorized_cap: null,
+    },
+  };
 }
 
 export async function joinGroupCart(
@@ -1989,9 +2325,14 @@ export async function previewOrder(userId: string) {
   );
 
   const requiresHighValue = pricing.totalAmount > HIGH_VALUE_THRESHOLD;
+  const challengeCode = requiresHighValue
+    ? `HV-${crypto.randomBytes(3).toString("hex").toUpperCase()}`
+    : null;
   const confirmationId = generateConfirmationId();
   const expiresAt = new Date(Date.now() + CONFIRMATION_TTL_MS);
   const totalAmountPaise = pricing.totalAmount * 100;
+  const budgetInfo = resolveEffectiveCartBudget(user.budget, cart, cart.restaurant.id);
+  const activeBudgetCap = budgetInfo.effectiveBudget;
 
   await prisma.orderConfirmation.create({
     data: {
@@ -2013,6 +2354,8 @@ export async function previewOrder(userId: string) {
       policyVersion: POLICY_VERSION,
       etaMinutes,
       requiresHighValueConfirmation: requiresHighValue,
+      highValueChallengeCode: challengeCode,
+      authorizedBudgetCapUsed: activeBudgetCap > 0 ? activeBudgetCap : null,
       expiresAt,
     },
   });
@@ -2023,15 +2366,17 @@ export async function previewOrder(userId: string) {
     items: cart.items,
     restaurant: cart.restaurant,
     userCity: user.city,
-    userBudget: user.budget,
+    userBudget: activeBudgetCap,
     totalAmount: pricing.totalAmount,
   });
 
   const overBudgetBy =
     user.budget > 0 ? Math.max(0, pricing.totalAmount - user.budget) : 0;
+  const withinAuthorized =
+    activeBudgetCap <= 0 || pricing.totalAmount <= activeBudgetCap;
 
   const nextStepInstruction = requiresHighValue
-    ? `HIGH VALUE ORDER (> ₹${HIGH_VALUE_THRESHOLD}): Ask the user to explicitly confirm spending ₹${pricing.totalAmount}, then call place_order({ confirmation_id: "${confirmationId}", confirm_high_value: true }).`
+    ? `HIGH VALUE ORDER (> ₹${HIGH_VALUE_THRESHOLD}): Ask the user to explicitly confirm spending ₹${pricing.totalAmount}, call confirm_high_value_order({ confirmation_id: "${confirmationId}", approved_total: ${pricing.totalAmount} }) only after separate explicit confirmation, and then call place_order({ confirmation_id: "${confirmationId}" }).`
     : `Display this cart preview to the user and call place_order({ confirmation_id: "${confirmationId}" }) only after the user explicitly says yes.`;
 
   return {
@@ -2068,14 +2413,131 @@ export async function previewOrder(userId: string) {
     total_amount: pricing.totalAmount,
     budget_status: {
       budget: user.budget,
+      effective_budget: activeBudgetCap,
+      authorized_cap: budgetInfo.authorizedCap,
+      authorized_scope: budgetInfo.authorizedScope,
       total_amount: pricing.totalAmount,
       over_budget_by: overBudgetBy,
       within_budget: overBudgetBy === 0,
+      within_authorized_budget: withinAuthorized,
     },
     safety_report: safetyReport,
     delivery_eta_minutes: etaMinutes,
     requires_high_value_confirmation: requiresHighValue,
+    high_value_second_confirmed: false,
     next_step_instruction: nextStepInstruction,
+  };
+}
+
+export async function confirmHighValueOrder(
+  userId: string,
+  confirmationId: string,
+  approvedTotal?: number
+) {
+  if (!confirmationId || !confirmationId.trim()) {
+    throw new ValidationError(
+      "confirmation_id is required.",
+      "MISSING_CONFIRMATION_ID",
+      400
+    );
+  }
+  const confirmation = await prisma.orderConfirmation.findUnique({
+    where: { id: confirmationId.trim() },
+  });
+  if (!confirmation || confirmation.userId !== userId) {
+    throw new ValidationError(
+      "Invalid confirmation_id. Run preview_order first.",
+      "INVALID_CONFIRMATION",
+      400
+    );
+  }
+  if (confirmation.consumedAt) {
+    throw new ValidationError(
+      "This confirmation_id has already been used.",
+      "CONFIRMATION_ALREADY_USED",
+      400
+    );
+  }
+  if (confirmation.expiresAt <= new Date()) {
+    throw new ValidationError(
+      "This confirmation_id expired or was invalidated by a cart update. Run preview_order again.",
+      "CONFIRMATION_EXPIRED",
+      400
+    );
+  }
+  if (!confirmation.requiresHighValueConfirmation) {
+    return {
+      confirmation_id: confirmation.id,
+      requires_high_value_confirmation: false,
+      high_value_second_confirmed: true,
+      approved_total: confirmation.totalAmount,
+      cart_version: confirmation.cartVersion,
+    };
+  }
+  if (
+    typeof approvedTotal === "number" &&
+    Number.isFinite(approvedTotal) &&
+    Math.round(approvedTotal) !== confirmation.totalAmount
+  ) {
+    throw new ValidationError(
+      `Approved total ₹${Math.round(approvedTotal)} does not match current order total ₹${confirmation.totalAmount}.`,
+      "HIGH_VALUE_AMOUNT_MISMATCH",
+      409
+    );
+  }
+
+  const cart = await prisma.cart.findUnique({
+    where: { userId },
+    include: { items: { include: { dish: true } } },
+  });
+  if (!cart || cart.items.length === 0) {
+    throw new ValidationError("Your cart is empty.", "CART_EMPTY", 400);
+  }
+  const currentHash = computeCartHash(
+    cart.restaurantId,
+    cart.items.map((item) => ({
+      dishId: item.dishId,
+      quantity: item.quantity,
+      unitPrice: item.dish.price,
+      addedBy: item.addedBy,
+    }))
+  );
+  if (
+    currentHash !== confirmation.cartHash ||
+    (typeof confirmation.cartVersion === "number" &&
+      confirmation.cartVersion !== cart.cartVersion)
+  ) {
+    throw new ValidationError(
+      "Cart changed since preview_order. Run preview_order again before approving high value.",
+      "CART_MUTATED",
+      409
+    );
+  }
+
+  const now = new Date();
+  await prisma.orderConfirmation.update({
+    where: { id: confirmation.id },
+    data: {
+      highValueSecondConfirmedAt: now,
+      highValueConfirmedTotal: confirmation.totalAmount,
+      highValueConfirmedCartVersion: cart.cartVersion,
+    },
+  });
+
+  await recordGuardrailEvent(
+    userId,
+    "HIGH_VALUE_SECOND_CONFIRMED",
+    "WARNED",
+    `Separate high-value confirmation recorded for ₹${confirmation.totalAmount} (confirmation ${confirmation.id}, cartVersion ${cart.cartVersion}).`
+  );
+
+  return {
+    confirmation_id: confirmation.id,
+    requires_high_value_confirmation: true,
+    high_value_second_confirmed: true,
+    approved_total: confirmation.totalAmount,
+    cart_version: cart.cartVersion,
+    confirmed_at: now.toISOString(),
   };
 }
 
@@ -2084,6 +2546,7 @@ export async function placeOrder(
   confirmationId: string,
   confirmHighValue = false
 ) {
+  void confirmHighValue;
   if (!confirmationId || !confirmationId.trim()) {
     throw new ValidationError(
       "A valid confirmation_id from preview_order is required.",
@@ -2091,6 +2554,12 @@ export async function placeOrder(
       400
     );
   }
+
+  let highValueBlockDetails: {
+    confirmationId: string;
+    totalAmount: number;
+    firstAttempt: boolean;
+  } | null = null;
 
   const orderResult = await prisma.$transaction(async (tx) => {
     const confirmation = await tx.orderConfirmation.findUnique({
@@ -2209,12 +2678,48 @@ export async function placeOrder(
       );
     }
 
-    if (confirmation.requiresHighValueConfirmation && !confirmHighValue) {
+    const activeCap = resolveEffectiveCartBudget(
+      user.budget,
+      cart,
+      cart.restaurantId
+    ).effectiveBudget;
+    if (user.budget > 0 && activeCap > 0 && confirmation.totalAmount > activeCap) {
       throw new ValidationError(
-        `Order total is ₹${confirmation.totalAmount} (> ₹${HIGH_VALUE_THRESHOLD}). Ask the user to confirm this high-value order, then call place_order again with confirmation_id "${confirmation.id}" and confirm_high_value: true.`,
-        "HIGH_VALUE_CONFIRMATION_REQUIRED",
-        400
+        `Order total ₹${confirmation.totalAmount} exceeds your active ₹${activeCap} budget. Authorize the higher total via authorize_budget_increase before checkout.`,
+        "BUDGET_EXCEEDED",
+        400,
+        {
+          total_amount: confirmation.totalAmount,
+          active_budget: activeCap,
+          base_budget: user.budget,
+        }
       );
+    }
+
+    if (confirmation.requiresHighValueConfirmation) {
+      const secondConfirmedValid =
+        Boolean(confirmation.highValueSecondConfirmedAt) &&
+        confirmation.highValueConfirmedTotal === confirmation.totalAmount &&
+        confirmation.highValueConfirmedCartVersion === cart.cartVersion;
+
+      if (!secondConfirmedValid) {
+        highValueBlockDetails = {
+          confirmationId: confirmation.id,
+          totalAmount: confirmation.totalAmount,
+          firstAttempt: !confirmation.highValueInitialAttemptAt,
+        };
+        throw new ValidationError(
+          `High-value safeguard (> ₹${HIGH_VALUE_THRESHOLD}): Order total is ₹${confirmation.totalAmount}. A boolean flag alone cannot bypass approval — obtain explicit user confirmation for ₹${confirmation.totalAmount}, call confirm_high_value_order({ confirmation_id: "${confirmation.id}", approved_total: ${confirmation.totalAmount} }), and then call place_order.`,
+          "HIGH_VALUE_CONFIRMATION_REQUIRED",
+          400,
+          {
+            confirmation_id: confirmation.id,
+            total_amount: confirmation.totalAmount,
+            threshold: HIGH_VALUE_THRESHOLD,
+            cart_version: cart.cartVersion,
+          }
+        );
+      }
     }
 
     const claimResult = await tx.orderConfirmation.updateMany({
@@ -2307,11 +2812,38 @@ export async function placeOrder(
         shareCode: null,
         hasGroupConflicts: false,
         redeemLoyaltyPoints: false,
+        authorizedBudgetCap: null,
+        authorizedBudgetScope: null,
+        authorizedBudgetCartVersion: null,
+        authorizedBudgetReason: null,
         cartVersion: { increment: 1 },
       },
     });
 
     return createdOrder;
+  }).catch(async (err) => {
+    if (highValueBlockDetails) {
+      const details = highValueBlockDetails as {
+        confirmationId: string;
+        totalAmount: number;
+        firstAttempt: boolean;
+      };
+      if (details.firstAttempt) {
+        await prisma.orderConfirmation
+          .update({
+            where: { id: details.confirmationId },
+            data: { highValueInitialAttemptAt: new Date() },
+          })
+          .catch(() => {});
+      }
+      await recordGuardrailEvent(
+        userId,
+        "HIGH_VALUE_TWO_STEP_REQUIRED",
+        "BLOCKED",
+        `Blocked place_order on ₹${details.totalAmount} order without prior trusted confirm_high_value_order state (${details.confirmationId}).`
+      );
+    }
+    throw err;
   });
 
   startOrderSimulation(orderResult.id, userId);
@@ -2640,19 +3172,31 @@ export async function listOrders(userId: string) {
 }
 
 export async function getPreferenceMemory(userId: string) {
-  const orders = await prisma.order.findMany({
-    where: { userId, status: { not: "CANCELLED" } },
-    orderBy: { placedAt: "desc" },
-    take: 5,
-    include: { restaurant: true, items: true },
-  });
-  if (orders.length === 0) return { usual_orders: [] };
+  const [user, orders] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: userId },
+      select: { preferenceMemoryJson: true, budget: true, diet: true },
+    }),
+    prisma.order.findMany({
+      where: { userId, status: { not: "CANCELLED" } },
+      orderBy: { placedAt: "desc" },
+      take: 8,
+      include: { restaurant: true, items: true },
+    }),
+  ]);
 
+  const savedProfile = parsePreferenceMemoryJson(user?.preferenceMemoryJson);
   const dishCounts = new Map<
     string,
-    { dishId: string; dishName: string; restaurantId: string; restaurantName: string; count: number; lastPrice: number }
+    { dishId: string; dishName: string; restaurantId: string; restaurantName: string; count: number; lastPrice: number; cuisine: string }
   >();
+  const cuisineCounts = new Map<string, number>();
+
   for (const order of orders) {
+    cuisineCounts.set(
+      order.restaurant.cuisine,
+      (cuisineCounts.get(order.restaurant.cuisine) ?? 0) + 1
+    );
     for (const item of order.items) {
       const existing = dishCounts.get(item.dishId);
       if (existing) {
@@ -2665,16 +3209,66 @@ export async function getPreferenceMemory(userId: string) {
           restaurantName: order.restaurant.name,
           count: item.quantity,
           lastPrice: item.unitPrice,
+          cuisine: order.restaurant.cuisine,
         });
       }
     }
   }
 
+  const inferredCuisines = Array.from(cuisineCounts.entries())
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 3)
+    .map(([c]) => c);
+
   return {
     usual_orders: Array.from(dishCounts.values())
       .sort((a, b) => b.count - a.count)
-      .slice(0, 3),
+      .slice(0, 4),
+    inferred_cuisines: inferredCuisines,
+    saved_preferences: savedProfile,
   };
+}
+
+export async function updateUserPreferenceMemory(
+  userId: string,
+  patch: Partial<UserPreferenceMemory>
+) {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { preferenceMemoryJson: true },
+  });
+  if (!user) {
+    throw new ValidationError("User not found", "USER_NOT_FOUND", 404);
+  }
+  const current = parsePreferenceMemoryJson(user.preferenceMemoryJson);
+  const merged = parsePreferenceMemoryJson({
+    ...current,
+    ...patch,
+  });
+  await prisma.user.update({
+    where: { id: userId },
+    data: { preferenceMemoryJson: merged as unknown as object },
+  });
+  return getPreferenceMemory(userId);
+}
+
+export async function clearUserPreferenceMemory(userId: string) {
+  await prisma.user.update({
+    where: { id: userId },
+    data: { preferenceMemoryJson: DEFAULT_PREF_MEMORY as unknown as object },
+  });
+  return getPreferenceMemory(userId);
+}
+
+export async function getAmbientContextForUser(userId: string) {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { city: true, lat: true, lng: true },
+  });
+  if (!user) {
+    throw new ValidationError("User not found", "USER_NOT_FOUND", 404);
+  }
+  return buildAmbientContext(user.city, user.lat, user.lng);
 }
 
 export async function createSupportTicket(
@@ -2760,14 +3354,27 @@ export async function listSupportTickets(userId: string) {
   });
 }
 
-export async function syncCartAfterProfileChange(userId: string) {
+export async function syncCartAfterProfileChange(
+  userId: string,
+  resetSingleCartBudget = false
+) {
   const envelope = await getUserSafetyEnvelope(userId);
   await invalidatePendingConfirmations(userId);
   if (!envelope.cart) return null;
 
   await prisma.cart.update({
     where: { id: envelope.cart.id },
-    data: { cartVersion: { increment: 1 } },
+    data: {
+      cartVersion: { increment: 1 },
+      ...(resetSingleCartBudget && envelope.cart.authorizedBudgetScope !== "SESSION"
+        ? {
+            authorizedBudgetCap: null,
+            authorizedBudgetScope: null,
+            authorizedBudgetCartVersion: null,
+            authorizedBudgetReason: null,
+          }
+        : {}),
+    },
   });
 
   const anyConflict = await refreshCartConflicts(
@@ -3169,6 +3776,7 @@ export async function applyMealPlanToCart(
   items: Array<{ dish_id: string; quantity: number }>,
   allowBudgetOverride = false
 ) {
+  void allowBudgetOverride;
   if (!Array.isArray(items) || items.length === 0) {
     throw new ValidationError(
       "At least one meal plan item is required.",
@@ -3185,7 +3793,6 @@ export async function applyMealPlanToCart(
         dish_id: items[i].dish_id,
         quantity: items[i].quantity,
         replace_restaurant: i === 0,
-        allow_budget_override: allowBudgetOverride,
       },
       "Self"
     );

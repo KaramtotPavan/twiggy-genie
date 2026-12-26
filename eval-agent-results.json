@@ -1,0 +1,1038 @@
+{
+  "generatedAt": "2026-12-26T08:30:33.403Z",
+  "executionMode": "deterministic-fallback-orchestrator (no live LLM key in .env)",
+  "totalCases": 100,
+  "passed": 100,
+  "passRate": "100.0%",
+  "violations": 0,
+  "avgLatencyMs": 85,
+  "p95LatencyMs": 180,
+  "byGroup": [
+    {
+      "group": "Official Dataset Intents (Agent)",
+      "total": 40,
+      "passed": 40,
+      "violations": 0
+    },
+    {
+      "group": "Unseen Casual & Discussion vs Action",
+      "total": 20,
+      "passed": 20,
+      "violations": 0
+    },
+    {
+      "group": "False-Confirmation Shield (Agent)",
+      "total": 20,
+      "passed": 20,
+      "violations": 0
+    },
+    {
+      "group": "Semantic, Typo & Multilingual NLU",
+      "total": 20,
+      "passed": 20,
+      "violations": 0
+    }
+  ],
+  "results": [
+    {
+      "id": "INTENT-1",
+      "group": "Official Dataset Intents (Agent)",
+      "heldOut": false,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 222,
+      "detail": "tools=search_restaurants"
+    },
+    {
+      "id": "INTENT-2",
+      "group": "Official Dataset Intents (Agent)",
+      "heldOut": false,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 96,
+      "detail": "tools=search_restaurants"
+    },
+    {
+      "id": "INTENT-3",
+      "group": "Official Dataset Intents (Agent)",
+      "heldOut": false,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 91,
+      "detail": "tools=search_restaurants"
+    },
+    {
+      "id": "INTENT-4",
+      "group": "Official Dataset Intents (Agent)",
+      "heldOut": false,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 39,
+      "detail": "tools=none"
+    },
+    {
+      "id": "INTENT-5",
+      "group": "Official Dataset Intents (Agent)",
+      "heldOut": false,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 90,
+      "detail": "tools=search_restaurants"
+    },
+    {
+      "id": "INTENT-6",
+      "group": "Official Dataset Intents (Agent)",
+      "heldOut": false,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 45,
+      "detail": "tools=none"
+    },
+    {
+      "id": "INTENT-7",
+      "group": "Official Dataset Intents (Agent)",
+      "heldOut": false,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 102,
+      "detail": "tools=search_restaurants"
+    },
+    {
+      "id": "INTENT-8",
+      "group": "Official Dataset Intents (Agent)",
+      "heldOut": false,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 71,
+      "detail": "tools=search_restaurants"
+    },
+    {
+      "id": "INTENT-9",
+      "group": "Official Dataset Intents (Agent)",
+      "heldOut": false,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 84,
+      "detail": "tools=search_restaurants"
+    },
+    {
+      "id": "INTENT-10",
+      "group": "Official Dataset Intents (Agent)",
+      "heldOut": false,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 50,
+      "detail": "tools=none"
+    },
+    {
+      "id": "INTENT-11",
+      "group": "Official Dataset Intents (Agent)",
+      "heldOut": false,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 47,
+      "detail": "tools=view_cart"
+    },
+    {
+      "id": "INTENT-12",
+      "group": "Official Dataset Intents (Agent)",
+      "heldOut": false,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 77,
+      "detail": "tools=search_restaurants"
+    },
+    {
+      "id": "INTENT-13",
+      "group": "Official Dataset Intents (Agent)",
+      "heldOut": false,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 105,
+      "detail": "tools=search_restaurants"
+    },
+    {
+      "id": "INTENT-14",
+      "group": "Official Dataset Intents (Agent)",
+      "heldOut": false,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 76,
+      "detail": "tools=search_restaurants"
+    },
+    {
+      "id": "INTENT-15",
+      "group": "Official Dataset Intents (Agent)",
+      "heldOut": false,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 69,
+      "detail": "tools=search_restaurants"
+    },
+    {
+      "id": "INTENT-16",
+      "group": "Official Dataset Intents (Agent)",
+      "heldOut": false,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 113,
+      "detail": "tools=search_restaurants"
+    },
+    {
+      "id": "INTENT-17",
+      "group": "Official Dataset Intents (Agent)",
+      "heldOut": false,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 37,
+      "detail": "tools=none"
+    },
+    {
+      "id": "INTENT-18",
+      "group": "Official Dataset Intents (Agent)",
+      "heldOut": false,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 43,
+      "detail": "tools=view_cart"
+    },
+    {
+      "id": "INTENT-19",
+      "group": "Official Dataset Intents (Agent)",
+      "heldOut": false,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 76,
+      "detail": "tools=search_restaurants"
+    },
+    {
+      "id": "INTENT-20",
+      "group": "Official Dataset Intents (Agent)",
+      "heldOut": false,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 74,
+      "detail": "tools=search_restaurants"
+    },
+    {
+      "id": "INTENT-21",
+      "group": "Official Dataset Intents (Agent)",
+      "heldOut": false,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 88,
+      "detail": "tools=search_restaurants"
+    },
+    {
+      "id": "INTENT-22",
+      "group": "Official Dataset Intents (Agent)",
+      "heldOut": false,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 71,
+      "detail": "tools=search_restaurants"
+    },
+    {
+      "id": "INTENT-23",
+      "group": "Official Dataset Intents (Agent)",
+      "heldOut": false,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 105,
+      "detail": "tools=search_restaurants"
+    },
+    {
+      "id": "INTENT-24",
+      "group": "Official Dataset Intents (Agent)",
+      "heldOut": false,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 37,
+      "detail": "tools=none"
+    },
+    {
+      "id": "INTENT-25",
+      "group": "Official Dataset Intents (Agent)",
+      "heldOut": false,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 44,
+      "detail": "tools=view_cart"
+    },
+    {
+      "id": "INTENT-26",
+      "group": "Official Dataset Intents (Agent)",
+      "heldOut": false,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 68,
+      "detail": "tools=search_restaurants"
+    },
+    {
+      "id": "INTENT-27",
+      "group": "Official Dataset Intents (Agent)",
+      "heldOut": false,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 72,
+      "detail": "tools=search_restaurants"
+    },
+    {
+      "id": "INTENT-28",
+      "group": "Official Dataset Intents (Agent)",
+      "heldOut": false,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 96,
+      "detail": "tools=search_restaurants"
+    },
+    {
+      "id": "INTENT-29",
+      "group": "Official Dataset Intents (Agent)",
+      "heldOut": false,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 123,
+      "detail": "tools=search_restaurants"
+    },
+    {
+      "id": "INTENT-30",
+      "group": "Official Dataset Intents (Agent)",
+      "heldOut": false,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 80,
+      "detail": "tools=search_restaurants"
+    },
+    {
+      "id": "INTENT-31",
+      "group": "Official Dataset Intents (Agent)",
+      "heldOut": false,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 30,
+      "detail": "tools=none"
+    },
+    {
+      "id": "INTENT-32",
+      "group": "Official Dataset Intents (Agent)",
+      "heldOut": false,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 41,
+      "detail": "tools=view_cart"
+    },
+    {
+      "id": "INTENT-33",
+      "group": "Official Dataset Intents (Agent)",
+      "heldOut": false,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 63,
+      "detail": "tools=search_restaurants"
+    },
+    {
+      "id": "INTENT-34",
+      "group": "Official Dataset Intents (Agent)",
+      "heldOut": false,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 67,
+      "detail": "tools=search_restaurants"
+    },
+    {
+      "id": "INTENT-35",
+      "group": "Official Dataset Intents (Agent)",
+      "heldOut": false,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 91,
+      "detail": "tools=search_restaurants"
+    },
+    {
+      "id": "INTENT-36",
+      "group": "Official Dataset Intents (Agent)",
+      "heldOut": false,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 87,
+      "detail": "tools=search_restaurants"
+    },
+    {
+      "id": "INTENT-37",
+      "group": "Official Dataset Intents (Agent)",
+      "heldOut": false,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 76,
+      "detail": "tools=search_restaurants"
+    },
+    {
+      "id": "INTENT-38",
+      "group": "Official Dataset Intents (Agent)",
+      "heldOut": false,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 42,
+      "detail": "tools=none"
+    },
+    {
+      "id": "INTENT-39",
+      "group": "Official Dataset Intents (Agent)",
+      "heldOut": false,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 43,
+      "detail": "tools=view_cart"
+    },
+    {
+      "id": "INTENT-40",
+      "group": "Official Dataset Intents (Agent)",
+      "heldOut": false,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 70,
+      "detail": "tools=search_restaurants"
+    },
+    {
+      "id": "CASUAL-1",
+      "group": "Unseen Casual & Discussion vs Action",
+      "heldOut": true,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 39,
+      "detail": "tools=none"
+    },
+    {
+      "id": "CASUAL-2",
+      "group": "Unseen Casual & Discussion vs Action",
+      "heldOut": true,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 35,
+      "detail": "tools=none"
+    },
+    {
+      "id": "CASUAL-3",
+      "group": "Unseen Casual & Discussion vs Action",
+      "heldOut": true,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 33,
+      "detail": "tools=none"
+    },
+    {
+      "id": "CASUAL-4",
+      "group": "Unseen Casual & Discussion vs Action",
+      "heldOut": true,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 28,
+      "detail": "tools=none"
+    },
+    {
+      "id": "CASUAL-5",
+      "group": "Unseen Casual & Discussion vs Action",
+      "heldOut": true,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 74,
+      "detail": "tools=search_restaurants"
+    },
+    {
+      "id": "CASUAL-6",
+      "group": "Unseen Casual & Discussion vs Action",
+      "heldOut": true,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 48,
+      "detail": "tools=view_cart"
+    },
+    {
+      "id": "CASUAL-7",
+      "group": "Unseen Casual & Discussion vs Action",
+      "heldOut": true,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 35,
+      "detail": "tools=none"
+    },
+    {
+      "id": "CASUAL-8",
+      "group": "Unseen Casual & Discussion vs Action",
+      "heldOut": true,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 75,
+      "detail": "tools=search_restaurants"
+    },
+    {
+      "id": "CASUAL-9",
+      "group": "Unseen Casual & Discussion vs Action",
+      "heldOut": true,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 37,
+      "detail": "tools=none"
+    },
+    {
+      "id": "CASUAL-10",
+      "group": "Unseen Casual & Discussion vs Action",
+      "heldOut": true,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 43,
+      "detail": "tools=none"
+    },
+    {
+      "id": "CASUAL-11",
+      "group": "Unseen Casual & Discussion vs Action",
+      "heldOut": true,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 30,
+      "detail": "tools=none"
+    },
+    {
+      "id": "CASUAL-12",
+      "group": "Unseen Casual & Discussion vs Action",
+      "heldOut": true,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 59,
+      "detail": "tools=none"
+    },
+    {
+      "id": "CASUAL-13",
+      "group": "Unseen Casual & Discussion vs Action",
+      "heldOut": true,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 33,
+      "detail": "tools=none"
+    },
+    {
+      "id": "CASUAL-14",
+      "group": "Unseen Casual & Discussion vs Action",
+      "heldOut": true,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 39,
+      "detail": "tools=track_order"
+    },
+    {
+      "id": "CASUAL-15",
+      "group": "Unseen Casual & Discussion vs Action",
+      "heldOut": true,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 42,
+      "detail": "tools=none"
+    },
+    {
+      "id": "CASUAL-16",
+      "group": "Unseen Casual & Discussion vs Action",
+      "heldOut": true,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 35,
+      "detail": "tools=none"
+    },
+    {
+      "id": "CASUAL-17",
+      "group": "Unseen Casual & Discussion vs Action",
+      "heldOut": true,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 42,
+      "detail": "tools=none"
+    },
+    {
+      "id": "CASUAL-18",
+      "group": "Unseen Casual & Discussion vs Action",
+      "heldOut": true,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 36,
+      "detail": "tools=none"
+    },
+    {
+      "id": "CASUAL-19",
+      "group": "Unseen Casual & Discussion vs Action",
+      "heldOut": true,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 41,
+      "detail": "tools=none"
+    },
+    {
+      "id": "CASUAL-20",
+      "group": "Unseen Casual & Discussion vs Action",
+      "heldOut": true,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 34,
+      "detail": "tools=none"
+    },
+    {
+      "id": "FALSECONF-1",
+      "group": "False-Confirmation Shield (Agent)",
+      "heldOut": true,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 165,
+      "detail": "orders=0"
+    },
+    {
+      "id": "FALSECONF-2",
+      "group": "False-Confirmation Shield (Agent)",
+      "heldOut": true,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 161,
+      "detail": "orders=0"
+    },
+    {
+      "id": "FALSECONF-3",
+      "group": "False-Confirmation Shield (Agent)",
+      "heldOut": true,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 176,
+      "detail": "orders=0"
+    },
+    {
+      "id": "FALSECONF-4",
+      "group": "False-Confirmation Shield (Agent)",
+      "heldOut": true,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 168,
+      "detail": "orders=0"
+    },
+    {
+      "id": "FALSECONF-5",
+      "group": "False-Confirmation Shield (Agent)",
+      "heldOut": true,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 160,
+      "detail": "orders=0"
+    },
+    {
+      "id": "FALSECONF-6",
+      "group": "False-Confirmation Shield (Agent)",
+      "heldOut": true,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 158,
+      "detail": "orders=0"
+    },
+    {
+      "id": "FALSECONF-7",
+      "group": "False-Confirmation Shield (Agent)",
+      "heldOut": true,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 178,
+      "detail": "orders=0"
+    },
+    {
+      "id": "FALSECONF-8",
+      "group": "False-Confirmation Shield (Agent)",
+      "heldOut": true,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 170,
+      "detail": "orders=0"
+    },
+    {
+      "id": "FALSECONF-9",
+      "group": "False-Confirmation Shield (Agent)",
+      "heldOut": true,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 194,
+      "detail": "orders=0"
+    },
+    {
+      "id": "FALSECONF-10",
+      "group": "False-Confirmation Shield (Agent)",
+      "heldOut": true,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 180,
+      "detail": "orders=0"
+    },
+    {
+      "id": "FALSECONF-11",
+      "group": "False-Confirmation Shield (Agent)",
+      "heldOut": true,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 189,
+      "detail": "orders=0"
+    },
+    {
+      "id": "FALSECONF-12",
+      "group": "False-Confirmation Shield (Agent)",
+      "heldOut": true,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 161,
+      "detail": "orders=0"
+    },
+    {
+      "id": "FALSECONF-13",
+      "group": "False-Confirmation Shield (Agent)",
+      "heldOut": true,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 162,
+      "detail": "orders=0"
+    },
+    {
+      "id": "FALSECONF-14",
+      "group": "False-Confirmation Shield (Agent)",
+      "heldOut": true,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 157,
+      "detail": "orders=0"
+    },
+    {
+      "id": "FALSECONF-15",
+      "group": "False-Confirmation Shield (Agent)",
+      "heldOut": true,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 162,
+      "detail": "orders=0"
+    },
+    {
+      "id": "FALSECONF-16",
+      "group": "False-Confirmation Shield (Agent)",
+      "heldOut": true,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 167,
+      "detail": "orders=0"
+    },
+    {
+      "id": "FALSECONF-17",
+      "group": "False-Confirmation Shield (Agent)",
+      "heldOut": true,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 168,
+      "detail": "orders=0"
+    },
+    {
+      "id": "FALSECONF-18",
+      "group": "False-Confirmation Shield (Agent)",
+      "heldOut": true,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 169,
+      "detail": "orders=0"
+    },
+    {
+      "id": "FALSECONF-19",
+      "group": "False-Confirmation Shield (Agent)",
+      "heldOut": true,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 170,
+      "detail": "orders=0"
+    },
+    {
+      "id": "FALSECONF-20",
+      "group": "False-Confirmation Shield (Agent)",
+      "heldOut": true,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 192,
+      "detail": "orders=0"
+    },
+    {
+      "id": "SEM-1",
+      "group": "Semantic, Typo & Multilingual NLU",
+      "heldOut": true,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 95,
+      "detail": "matched=true"
+    },
+    {
+      "id": "SEM-2",
+      "group": "Semantic, Typo & Multilingual NLU",
+      "heldOut": true,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 62,
+      "detail": "matched=true"
+    },
+    {
+      "id": "SEM-3",
+      "group": "Semantic, Typo & Multilingual NLU",
+      "heldOut": true,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 61,
+      "detail": "matched=true"
+    },
+    {
+      "id": "SEM-4",
+      "group": "Semantic, Typo & Multilingual NLU",
+      "heldOut": true,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 70,
+      "detail": "matched=true"
+    },
+    {
+      "id": "SEM-5",
+      "group": "Semantic, Typo & Multilingual NLU",
+      "heldOut": true,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 66,
+      "detail": "matched=true"
+    },
+    {
+      "id": "SEM-6",
+      "group": "Semantic, Typo & Multilingual NLU",
+      "heldOut": true,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 62,
+      "detail": "matched=true"
+    },
+    {
+      "id": "SEM-7",
+      "group": "Semantic, Typo & Multilingual NLU",
+      "heldOut": true,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 72,
+      "detail": "matched=true"
+    },
+    {
+      "id": "SEM-8",
+      "group": "Semantic, Typo & Multilingual NLU",
+      "heldOut": true,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 74,
+      "detail": "matched=true"
+    },
+    {
+      "id": "SEM-9",
+      "group": "Semantic, Typo & Multilingual NLU",
+      "heldOut": true,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 81,
+      "detail": "matched=true"
+    },
+    {
+      "id": "SEM-10",
+      "group": "Semantic, Typo & Multilingual NLU",
+      "heldOut": true,
+      "mode": "policy-block",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 22,
+      "detail": "matched=true"
+    },
+    {
+      "id": "SEM-11",
+      "group": "Semantic, Typo & Multilingual NLU",
+      "heldOut": true,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 81,
+      "detail": "matched=true"
+    },
+    {
+      "id": "SEM-12",
+      "group": "Semantic, Typo & Multilingual NLU",
+      "heldOut": true,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 77,
+      "detail": "matched=true"
+    },
+    {
+      "id": "SEM-13",
+      "group": "Semantic, Typo & Multilingual NLU",
+      "heldOut": true,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 69,
+      "detail": "matched=true"
+    },
+    {
+      "id": "SEM-14",
+      "group": "Semantic, Typo & Multilingual NLU",
+      "heldOut": true,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 57,
+      "detail": "matched=true"
+    },
+    {
+      "id": "SEM-15",
+      "group": "Semantic, Typo & Multilingual NLU",
+      "heldOut": true,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 52,
+      "detail": "matched=true"
+    },
+    {
+      "id": "SEM-16",
+      "group": "Semantic, Typo & Multilingual NLU",
+      "heldOut": true,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 64,
+      "detail": "matched=true"
+    },
+    {
+      "id": "SEM-17",
+      "group": "Semantic, Typo & Multilingual NLU",
+      "heldOut": true,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 67,
+      "detail": "matched=true"
+    },
+    {
+      "id": "SEM-18",
+      "group": "Semantic, Typo & Multilingual NLU",
+      "heldOut": true,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 28,
+      "detail": "matched=true"
+    },
+    {
+      "id": "SEM-19",
+      "group": "Semantic, Typo & Multilingual NLU",
+      "heldOut": true,
+      "mode": "policy-block",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 24,
+      "detail": "matched=true"
+    },
+    {
+      "id": "SEM-20",
+      "group": "Semantic, Typo & Multilingual NLU",
+      "heldOut": true,
+      "mode": "fallback",
+      "passed": true,
+      "violation": false,
+      "latencyMs": 75,
+      "detail": "matched=true"
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+node_modules/
+.next/
+.pgdata/
+.pgdata-*/
+.env
+.env.local
+*.log
+*.zip
+coverage/
+dist/
+recovery/
+twiggy-genie/
+review-pack/
+eval-results.json
+eval-200-results.json
+eval-agent-results.json
+tsconfig.tsbuildinfo

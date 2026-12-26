@@ -15,8 +15,10 @@ import {
 import { prisma } from "./prisma";
 import {
   addToCart,
+  authorizeCartBudgetIncrease,
   cancelOrder,
   compareOptions,
+  confirmHighValueOrder,
   createSupportTicket,
   getMenu,
   getPreferenceMemory,
@@ -30,7 +32,43 @@ import {
   viewCart,
 } from "./commerceService";
 
+const safetyContextSchema = z
+  .object({
+    city: z.string(),
+    effective_diet: z.string(),
+    effective_allergens: z.array(z.string()),
+    default_budget: z.number(),
+    group_participants_count: z.number(),
+  })
+  .passthrough();
+
+const cartOutputSchema = z
+  .object({
+    cart_id: z.string().nullable(),
+    cart_version: z.number(),
+    items: z.array(z.record(z.unknown())),
+    has_group_conflicts: z.boolean(),
+    pricing: z.record(z.unknown()),
+    budget_status: z.record(z.unknown()),
+    safety_report: z.record(z.unknown()),
+  })
+  .passthrough();
+
+const orderOutputSchema = z
+  .object({
+    order_id: z.string(),
+    confirmation_id: z.string(),
+    status: z.string(),
+    total_amount: z.number(),
+    items: z.array(z.record(z.unknown())),
+  })
+  .passthrough();
+
 function formatToolSuccess(payload: unknown) {
+  const structuredContent =
+    payload && typeof payload === "object" && !Array.isArray(payload)
+      ? (payload as Record<string, unknown>)
+      : { result: payload };
   return {
     content: [
       {
@@ -38,18 +76,25 @@ function formatToolSuccess(payload: unknown) {
         text: JSON.stringify(payload, null, 2),
       },
     ],
+    structuredContent,
   };
 }
 
 function formatToolError(err: unknown) {
   const code = err instanceof ValidationError ? err.code : "INTERNAL_ERROR";
   const message = err instanceof Error ? err.message : "Unknown error";
+  const details =
+    err instanceof ValidationError && err.details ? err.details : undefined;
   return {
     isError: true,
     content: [
       {
         type: "text" as const,
-        text: JSON.stringify({ ok: false, error_code: code, message }, null, 2),
+        text: JSON.stringify(
+          { ok: false, error_code: code, message, ...(details ?? {}) },
+          null,
+          2
+        ),
       },
     ],
   };
@@ -96,6 +141,15 @@ export function createUserMcpServer(
           include_closed: z.boolean().optional().describe("Include closed restaurants for visibility"),
         })
         .passthrough(),
+      outputSchema: z
+        .object({
+          user_safety_context: safetyContextSchema,
+          exact_matches_count: z.number(),
+          exact_matches: z.array(z.record(z.unknown())),
+          near_misses: z.array(z.record(z.unknown())),
+          guardrail_summary: z.record(z.unknown()),
+        })
+        .passthrough(),
     },
     async (args) => {
       try {
@@ -120,6 +174,15 @@ export function createUserMcpServer(
           safe_only: z.boolean().optional().default(true).describe("Filter out dishes unsafe for active diet/allergens"),
           max_price: z.number().optional().describe("Maximum dish price in INR"),
           spice_level: z.union([z.string(), z.number()]).optional().describe("Filter by spice level"),
+        })
+        .passthrough(),
+      outputSchema: z
+        .object({
+          restaurant: z.record(z.unknown()),
+          effective_safety: z.record(z.unknown()),
+          total_dishes: z.number(),
+          filtered_unsafe_count: z.number(),
+          dishes: z.array(z.record(z.unknown())),
         })
         .passthrough(),
     },
@@ -150,10 +213,11 @@ export function createUserMcpServer(
           dish_id: z.string().optional().describe("REQUIRED: Dish ID such as D0001 (alias: dishId)"),
           quantity: z.number().int().min(0).max(25).describe("Quantity (0 to remove, 1-25 to set)"),
           replace_restaurant: z.boolean().optional().default(false).describe("Replace cart if switching from another restaurant"),
-          allow_budget_override: z.boolean().optional().default(false).describe("Set true ONLY after user confirms exceeding saved budget"),
+          allow_budget_override: z.boolean().optional().default(false).describe("Deprecated: explicit authorize_budget_increase is required when total exceeds budget"),
           notes: z.string().optional().describe("Optional cooking instructions"),
         })
         .passthrough(),
+      outputSchema: cartOutputSchema,
     },
     async (args) => {
       try {
@@ -173,6 +237,7 @@ export function createUserMcpServer(
       description:
         "View active cart items, subtotal/delivery/taxes/total, ETA, effective group diet/allergen constraints, and any retroactive group conflicts.",
       inputSchema: {},
+      outputSchema: cartOutputSchema,
     },
     async () => {
       try {
@@ -188,12 +253,62 @@ export function createUserMcpServer(
   );
 
   server.registerTool(
+    "authorize_budget_increase",
+    {
+      title: "Authorize Cart Budget Increase",
+      description:
+        "Record an explicit, amount- and scope-bound budget ceiling override on the active cart ONLY after the user approves the exact higher payable amount (including GST and delivery).",
+      inputSchema: z
+        .object({
+          max_total: z.number().int().min(1).max(100000).describe("Approved total INR ceiling (including GST & delivery)"),
+          scope: z.enum(["SINGLE_CART", "SESSION"]).optional().default("SINGLE_CART").describe("Whether override applies to this cart only or current session"),
+          reason: z.string().optional().describe("Short explanation of user consent"),
+        })
+        .passthrough(),
+      outputSchema: z
+        .object({
+          authorized_cap: z.number(),
+          base_budget: z.number(),
+          scope: z.string(),
+          cart_version: z.number(),
+        })
+        .passthrough(),
+    },
+    async (args) => {
+      try {
+        requireScope(tokenPayload, "cart:write");
+        const raw = args as Record<string, unknown>;
+        const maxTotal = Number(raw.max_total ?? raw.maxTotal);
+        const scope = raw.scope === "SESSION" ? "SESSION" : "SINGLE_CART";
+        const reason = typeof raw.reason === "string" ? raw.reason : undefined;
+        const res = await authorizeCartBudgetIncrease(userId, {
+          max_total: maxTotal,
+          scope,
+          reason,
+        });
+        return formatToolSuccess(res);
+      } catch (err) {
+        return formatToolError(err);
+      }
+    }
+  );
+
+  server.registerTool(
     "preview_order",
     {
       title: "Preview Order & Generate Confirmation ID",
       description:
         "Validate cart safety and open status, compute SHA-256 cartHash, and mint a single-use confirmation_id required by place_order. Any subsequent cart edit invalidates this token.",
       inputSchema: {},
+      outputSchema: z
+        .object({
+          confirmation_id: z.string(),
+          expires_at: z.string(),
+          cart_hash: z.string(),
+          total_amount: z.number(),
+          requires_high_value_confirmation: z.boolean(),
+        })
+        .passthrough(),
     },
     async () => {
       try {
@@ -207,17 +322,58 @@ export function createUserMcpServer(
   );
 
   server.registerTool(
+    "confirm_high_value_order",
+    {
+      title: "Confirm High-Value Order (> ₹2,000)",
+      description:
+        "Record a mandatory second explicit user confirmation in trusted backend state when an order total exceeds ₹2,000. Bound to exact confirmation_id, total_amount, and cart_version.",
+      inputSchema: z
+        .object({
+          confirmation_id: z.string().optional().describe("REQUIRED: confirmation_id from preview_order (alias: confirmationId)"),
+          approved_total: z.number().positive().optional().describe("Exact total_amount in INR approved by the user"),
+        })
+        .passthrough(),
+      outputSchema: z
+        .object({
+          confirmation_id: z.string(),
+          requires_high_value_confirmation: z.boolean(),
+          high_value_second_confirmed: z.boolean(),
+          approved_total: z.number(),
+        })
+        .passthrough(),
+    },
+    async (args) => {
+      try {
+        requireScope(tokenPayload, "order:place");
+        const raw = args as Record<string, unknown>;
+        const confId = String(raw.confirmation_id ?? raw.confirmationId ?? "").trim();
+        const approvedTotal =
+          raw.approved_total !== undefined
+            ? Number(raw.approved_total)
+            : raw.approvedTotal !== undefined
+              ? Number(raw.approvedTotal)
+              : undefined;
+        const res = await confirmHighValueOrder(userId, confId, approvedTotal);
+        return formatToolSuccess(res);
+      } catch (err) {
+        return formatToolError(err);
+      }
+    }
+  );
+
+  server.registerTool(
     "place_order",
     {
       title: "Place Order with Confirmation ID",
       description:
-        "Atomically place the order using an unexpired confirmation_id from preview_order. If total exceeds ₹2,000, confirm_high_value: true is required after explicit user re-confirmation.",
+        "Atomically place the order using an unexpired confirmation_id from preview_order. For totals > ₹2,000, confirm_high_value_order MUST be completed first after separate explicit user consent.",
       inputSchema: z
         .object({
           confirmation_id: z.string().optional().describe("REQUIRED: Unexpired confirmation_id returned by preview_order (alias: confirmationId)"),
-          confirm_high_value: z.boolean().optional().default(false).describe("Must be true when order total exceeds ₹2,000 after user re-confirmation"),
+          confirm_high_value: z.boolean().optional().default(false).describe("Deprecated boolean; server enforces trusted confirm_high_value_order state for totals > ₹2,000"),
         })
         .passthrough(),
+      outputSchema: orderOutputSchema,
     },
     async (args) => {
       try {
@@ -246,6 +402,7 @@ export function createUserMcpServer(
           order_id: z.string().optional().describe("Optional order ID; defaults to latest order (alias: orderId)"),
         })
         .passthrough(),
+      outputSchema: orderOutputSchema,
     },
     async (args) => {
       try {
@@ -272,6 +429,7 @@ export function createUserMcpServer(
           reason: z.string().optional().describe("Reason for cancellation"),
         })
         .passthrough(),
+      outputSchema: orderOutputSchema,
     },
     async (args) => {
       try {
@@ -305,6 +463,12 @@ export function createUserMcpServer(
           max_eta_minutes: z.number().optional(),
           spice_level: z.union([z.string(), z.number()]).optional(),
           nutrition_goal: z.string().optional(),
+        })
+        .passthrough(),
+      outputSchema: z
+        .object({
+          dishes: z.array(z.record(z.unknown())),
+          exact_matches_count: z.number(),
         })
         .passthrough(),
     },
@@ -352,6 +516,13 @@ export function createUserMcpServer(
             .describe("List of dish_id strings (e.g. ['D0001', 'D0005']) to compare"),
         })
         .passthrough(),
+      outputSchema: z
+        .object({
+          options: z.array(z.record(z.unknown())),
+          user_context: z.record(z.unknown()),
+          winners: z.record(z.unknown()),
+        })
+        .passthrough(),
     },
     async (args) => {
       try {
@@ -383,6 +554,13 @@ export function createUserMcpServer(
           ingredients_text: z.string().optional().describe("Optional ingredients description"),
         })
         .passthrough(),
+      outputSchema: z
+        .object({
+          is_safe: z.boolean(),
+          block_reasons: z.array(z.string()),
+          effective_constraints: z.record(z.unknown()),
+        })
+        .passthrough(),
     },
     async (args) => {
       try {
@@ -411,6 +589,7 @@ export function createUserMcpServer(
           dish_id: z.string().describe("Dish ID to remove"),
         })
         .passthrough(),
+      outputSchema: cartOutputSchema,
     },
     async (args) => {
       try {
@@ -427,20 +606,21 @@ export function createUserMcpServer(
     "update_quantity",
     {
       title: "Update Cart Item Quantity",
-      description: "Update the quantity (1-25, or 0 to remove) of a dish in the cart.",
+      description: "Update the quantity (1-25, or 0 to remove) of a dish in the cart cleanly within budget.",
       inputSchema: z
         .object({
           dish_id: z.string().describe("Dish ID in the cart"),
           quantity: z.number().int().min(0).max(25).describe("New quantity"),
         })
         .passthrough(),
+      outputSchema: cartOutputSchema,
     },
     async (args) => {
       try {
         requireScope(tokenPayload, "cart:write");
         const res = await addToCart(
           userId,
-          { dish_id: args.dish_id, quantity: args.quantity, allow_budget_override: true },
+          { dish_id: args.dish_id, quantity: args.quantity },
           "Self"
         );
         return formatToolSuccess(res);
@@ -456,6 +636,12 @@ export function createUserMcpServer(
       title: "Get Order History & Usual Favorites",
       description: "Retrieve the user's past orders and preferred favorite dishes.",
       inputSchema: {},
+      outputSchema: z
+        .object({
+          orders: z.array(z.record(z.unknown())),
+          memory: z.record(z.unknown()),
+        })
+        .passthrough(),
     },
     async () => {
       try {
@@ -487,6 +673,13 @@ export function createUserMcpServer(
           nutrition_goal: z.string().optional(),
         })
         .passthrough(),
+      outputSchema: z
+        .object({
+          constraints: z.record(z.unknown()),
+          best_plan: z.record(z.unknown()).nullable(),
+          alternatives: z.array(z.record(z.unknown())),
+        })
+        .passthrough(),
     },
     async (args) => {
       try {
@@ -509,6 +702,14 @@ export function createUserMcpServer(
           category: z.string().describe("Support category e.g. Refund / Billing, Order Support"),
           message: z.string().describe("User issue summary"),
           order_id: z.string().optional().describe("Optional related order_id"),
+        })
+        .passthrough(),
+      outputSchema: z
+        .object({
+          id: z.string(),
+          category: z.string(),
+          status: z.string(),
+          resolution: z.string(),
         })
         .passthrough(),
     },

@@ -11,6 +11,15 @@ vi.mock("@ai-sdk/google", () => ({
   createGoogleGenerativeAI: () => (modelId: string) => ({ modelId }),
 }));
 
+const mockUserFindUnique = vi.fn();
+vi.mock("../src/server/prisma", () => ({
+  prisma: {
+    user: {
+      findUnique: mockUserFindUnique,
+    },
+  },
+}));
+
 function buildValidWavBuffer(durationMs = 250, sampleRate = 8000): Buffer {
   const numSamples = Math.floor((sampleRate * durationMs) / 1000);
   const dataSize = numSamples * 2;
@@ -42,6 +51,8 @@ describe("POST /api/voice/transcribe", () => {
   beforeEach(() => {
     vi.resetModules();
     mockGenerateText.mockReset();
+    mockUserFindUnique.mockReset();
+    mockUserFindUnique.mockResolvedValue({ id: "voice-test-user", tokenVersion: 0 });
     process.env.GOOGLE_GENERATIVE_AI_API_KEY = "test-google-key-for-vitest";
   });
 
@@ -87,6 +98,24 @@ describe("POST /api/voice/transcribe", () => {
 
     const res = await POST(req);
     expect(res.status).toBe(401);
+
+    mockUserFindUnique.mockResolvedValueOnce({ id: "voice-test-user", tokenVersion: 2 });
+    const staleToken = signAuthToken({
+      userId: "voice-test-user",
+      email: "voice@twiggy.in",
+      tokenVersion: 1,
+    });
+    const revokedRes = await POST(
+      new Request("http://localhost:3000/api/voice/transcribe", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${staleToken}`,
+        },
+        body: JSON.stringify({ audioBase64: buildValidWavBuffer().toString("base64") }),
+      })
+    );
+    expect(revokedRes.status).toBe(401);
   });
 
   it("rejects empty or invalid audio payloads with 400", async () => {

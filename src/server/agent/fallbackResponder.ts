@@ -9,6 +9,7 @@ import {
 import type { ConversationMemoryState } from "./memoryManager";
 import {
   analyzeActionPolicy,
+  isBudgetAuthorizeApprovalText,
   type ConversationPhase,
   buildDynamicFollowUps,
 } from "./policyEngine";
@@ -31,8 +32,12 @@ export interface FallbackTurnInput {
   mcpClient: Awaited<ReturnType<typeof createMCPClient>>;
   hasPendingConfirmation: boolean;
   pendingConfId: string | null;
+  pendingTotalAmount?: number | null;
   pendingRequiresHighValue: boolean;
+  pendingHighValueSecondConfirmed?: boolean;
   usualOrders: Array<{ dishId: string; dishName: string; restaurantName: string; lastPrice: number }>;
+  preferenceMemory?: Record<string, unknown>;
+  ambientContext?: Record<string, unknown> | null;
   hasOrders: boolean;
   hasCartItems: boolean;
   latestTurnDishes: NluDishCandidate[];
@@ -134,6 +139,102 @@ export async function runGuidedFallbackTurn(
       assistantParts: [{ type: "text", text: emittedTexts.join("") }],
       phase: "clarifying",
       suggestedFollowUps: buildDynamicFollowUps("clarifying", replyLang),
+      memoryPatch,
+    };
+  }
+
+  // 1b. Explicit user approval of pending budget authorization override
+  if (
+    memory.pendingAction?.startsWith("authorize_budget:") &&
+    isBudgetAuthorizeApprovalText(userText) &&
+    !policy.explicitDoNotOrder &&
+    !policy.isHypotheticalOrQuestionAboutAction
+  ) {
+    try {
+      const pendingPayload = JSON.parse(
+        memory.pendingAction.slice("authorize_budget:".length)
+      ) as {
+        dish_id: string;
+        quantity: number;
+        max_total: number;
+        replace_restaurant?: boolean;
+      };
+      const authRes = await emitTool("authorize_budget_increase", {
+        max_total: pendingPayload.max_total,
+        scope: "SINGLE_CART",
+        reason: userText.slice(0, 120),
+      });
+      if (!authRes.isError) {
+        const retryAdd = await emitTool("add_to_cart", {
+          dish_id: pendingPayload.dish_id,
+          quantity: pendingPayload.quantity,
+          replace_restaurant: Boolean(pendingPayload.replace_restaurant),
+        });
+        if (!retryAdd.isError) {
+          const pv = await emitTool("preview_order", {});
+          writeReply(
+            pv.isError
+              ? String(pv.parsed.message || "Authorized budget and updated cart.")
+              : `Authorized up to **₹${pendingPayload.max_total}** for this cart and added it!\n- Total Bill: **₹${pv.parsed.total_amount}** (incl. ₹${pv.parsed.taxes} GST) · ETA **${pv.parsed.delivery_eta_minutes} mins**\n\nSay **"confirm"** when you're ready to place the order!`
+          );
+          return {
+            assistantText: emittedTexts.join(""),
+            assistantParts: [{ type: "text", text: emittedTexts.join("") }],
+            phase: "cart_preview",
+            suggestedFollowUps: buildDynamicFollowUps("cart_preview", replyLang),
+            memoryPatch: { pendingAction: "confirm_order" },
+          };
+        }
+      }
+    } catch {
+      // fall through cleanly
+    }
+  }
+
+  // 1c. Explicit G2 preference memory update ("Remember I prefer South Indian / mild spice / avoid mushroom")
+  if (
+    /^\s*(?:remember|save|note)\s+(?:that\s+)?(?:i\s+)?(?:prefer|like|love|want|avoid|hate|don't like)\b/i.test(
+      lower
+    )
+  ) {
+    const cuisineHits = ["south indian", "north indian", "biryani", "chinese", "desserts", "healthy", "seafood", "street food"].filter((c) => lower.includes(c));
+    const spiceHit = /\bextra[- ]?hot\b/i.test(lower)
+      ? "extra_hot"
+      : /\bspicy|hot\b/i.test(lower)
+        ? "hot"
+        : /\bmild|less spicy|not spicy|light\b/i.test(lower)
+          ? "mild"
+          : /\bmedium\b/i.test(lower)
+            ? "medium"
+            : undefined;
+    await fetch(`${input.mcpBaseUrl}/api/preferences/memory`, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${input.token}`,
+      },
+      body: JSON.stringify({
+        ...(cuisineHits.length > 0
+          ? {
+              preferred_cuisines: cuisineHits.map((c) =>
+                c.replace(/\b\w/g, (m) => m.toUpperCase())
+              ),
+            }
+          : {}),
+        ...(spiceHit ? { preferred_spice: spiceHit } : {}),
+        dietary_notes: userText.trim().slice(0, 140),
+      }),
+    }).catch(() => null);
+    writeReply(
+      `Saved to your persistent taste memory! I'll prioritize ${
+        cuisineHits.length > 0 ? cuisineHits.join(", ") : spiceHit ?? "that preference"
+      } in future suggestions (editable anytime in **Profile & Memory**).`
+    );
+    return {
+      assistantText: emittedTexts.join(""),
+      assistantParts: [{ type: "text", text: emittedTexts.join("") }],
+      phase: "casual",
+      suggestedFollowUps: ["What do you remember about my tastes?", "Suggest dinner"],
       memoryPatch,
     };
   }
@@ -447,7 +548,39 @@ export async function runGuidedFallbackTurn(
       };
     }
 
+    if (policy.isHypotheticalOrQuestionAboutAction && /\b(?:confirm.*total|are you sure|asking about the price)\b/i.test(lower)) {
+      const vc = await emitTool("view_cart", {});
+      const pricing = vc.parsed.pricing as Record<string, number> | undefined;
+      const items = (vc.parsed.items as Array<unknown>) ?? [];
+      writeReply(
+        items.length > 0 && pricing
+          ? `Of course — no order was placed! Your current cart total is **₹${pricing.totalAmount}** (subtotal ₹${pricing.subtotal} + ₹${pricing.taxes} GST + ₹${pricing.deliveryFee} delivery). Let me know if you want to adjust quantities or confirm later.`
+          : "No order was placed! Whenever you have items in your cart, I can break down the full total including GST and delivery."
+      );
+      return {
+        assistantText: emittedTexts.join(""),
+        assistantParts: [{ type: "text", text: emittedTexts.join("") }],
+        phase: "clarifying",
+        suggestedFollowUps: ["View my cart", "Explore dishes"],
+        memoryPatch,
+      };
+    }
+
     if (policy.explicitDoNotOrder) {
+      if (/\b(?:but\s+change|quantity\s+first|changed\s+my\s+mind|not\s+ready|maybe\s+later|never\s+mind)\b/i.test(lower)) {
+        writeReply(
+          /\bquantity\b/i.test(lower)
+            ? "Got it—I held off on placing the order! What quantity would you like to set first (e.g., \"make it 2\")?"
+            : "Understood—no order was placed. Take your time, and tell me whenever you'd like to adjust items or continue!"
+        );
+        return {
+          assistantText: emittedTexts.join(""),
+          assistantParts: [{ type: "text", text: emittedTexts.join("") }],
+          phase: "clarifying",
+          suggestedFollowUps: ["Make it 2", "View my cart", "Clear cart"],
+          memoryPatch,
+        };
+      }
       const prefFood = lower.match(/\b(biryani|dosa|paneer|idli|chicken|chinese|south indian|north indian|sweets?|chaat)\b/i);
       const updatedNotes = prefFood
         ? Array.from(new Set([...memory.learnedPreferences, `Likes ${prefFood[1].toLowerCase()}`]))
@@ -815,9 +948,40 @@ export async function runGuidedFallbackTurn(
       dish_id: intent.dish.dish_id,
       quantity: intent.quantity,
       replace_restaurant: true,
-      allow_budget_override: true,
     });
     if (addRes.isError) {
+      if (addRes.parsed.error_code === "BUDGET_EXCEEDED") {
+        const projTotal = Number(addRes.parsed.projected_total ?? 0);
+        const overBy = Number(addRes.parsed.over_by ?? 0);
+        const activeCap = Number(addRes.parsed.active_budget ?? user.budget);
+        const alts = (addRes.parsed.safe_alternatives as Array<Record<string, unknown>> | undefined) ?? [];
+        writeReply(
+          `Adding ${intent.quantity}× **${intent.dish.name}** brings your payable total (incl. GST & delivery) to **₹${projTotal}**, which is **₹${overBy}** above your active **₹${activeCap}** budget.${
+            alts.length > 0
+              ? `\nSafe within-budget alternatives: ${alts
+                  .map((a) => `**${a.name}** (est. ₹${a.estimated_total})`)
+                  .join(", ")}.`
+              : ""
+          }\nReply **"Authorize ₹${projTotal} for this cart"** if you explicitly want to approve that total, or pick a lighter option.`
+        );
+        return {
+          assistantText: emittedTexts.join(""),
+          assistantParts: [{ type: "text", text: emittedTexts.join("") }],
+          phase: "clarifying",
+          suggestedFollowUps: [
+            `Authorize ₹${projTotal} for this cart`,
+            "Show cheaper options",
+          ],
+          memoryPatch: {
+            pendingAction: `authorize_budget:${JSON.stringify({
+              dish_id: intent.dish.dish_id,
+              quantity: intent.quantity,
+              max_total: projTotal,
+              replace_restaurant: true,
+            })}`,
+          },
+        };
+      }
       writeReply(String(addRes.parsed.message || "Could not add that item cleanly."));
       return {
         assistantText: emittedTexts.join(""),
@@ -838,10 +1002,15 @@ export async function runGuidedFallbackTurn(
         memoryPatch,
       };
     }
+    const isHighVal = Boolean(prev.parsed.requires_high_value_confirmation);
     writeReply(
       isTe
-        ? `**${intent.dish.restaurant_name}** నుండి **${intent.dish.name}** కార్ట్‌కి చేర్చబడింది (మొత్తం **₹${prev.parsed.total_amount}** · ETA **${prev.parsed.delivery_eta_minutes} నిమిషాలు**). ఆర్డర్ చేయడానికి **"అవును"** అని చెప్పండి!`
-        : `Added ${intent.quantity}× **${intent.dish.name}** from **${intent.dish.restaurant_name}** to your cart.\n- Total Bill: **₹${prev.parsed.total_amount}** (incl. ₹${prev.parsed.taxes} GST) · ETA **${prev.parsed.delivery_eta_minutes} mins**\n\nReady to place the order whenever you confirm!`
+        ? `**${intent.dish.restaurant_name}** నుండి **${intent.dish.name}** కార్ట్‌కి చేర్చబడింది (మొత్తం **₹${prev.parsed.total_amount}** · ETA **${prev.parsed.delivery_eta_minutes} నిమిషాలు**).${isHighVal ? " (గమనిక: ₹2,000 కంటే ఎక్కువ విలువ గల ఆర్డర్)" : ""} ఆర్డర్ చేయడానికి **"అవును"** అని చెప్పండి!`
+        : `Added ${intent.quantity}× **${intent.dish.name}** from **${intent.dish.restaurant_name}** to your cart.\n- Total Bill: **₹${prev.parsed.total_amount}** (incl. ₹${prev.parsed.taxes} GST) · ETA **${prev.parsed.delivery_eta_minutes} mins**${
+            isHighVal
+              ? "\n- **High-Value Notice (> ₹2,000):** Two separate confirmations will be required before placing."
+              : ""
+          }\n\nReady to review and confirm whenever you say yes!`
     );
     return {
       assistantText: emittedTexts.join(""),
@@ -858,20 +1027,76 @@ export async function runGuidedFallbackTurn(
   }
 
   if (intent.kind === "CONFIRM_PENDING" && input.hasPendingConfirmation && input.pendingConfId) {
-    const placeRes = await emitTool("place_order", {
-      confirmation_id: input.pendingConfId,
-      ...(input.pendingRequiresHighValue &&
-      (input.lastAssistantAskedHighValue || /\b(2000|2,000|confirm|yes)\b/i.test(lower))
-        ? { confirm_high_value: true }
-        : {}),
-    });
-    if (placeRes.isError) {
-      writeReply(String(placeRes.parsed.message || "Please confirm this high-value order."));
+    if (!policy.explicitAffirmationToPlaceOrder) {
+      writeReply(
+        "No order placed yet! Let me know if you'd like to adjust items or give a clear confirmation when ready."
+      );
       return {
         assistantText: emittedTexts.join(""),
         assistantParts: [{ type: "text", text: emittedTexts.join("") }],
         phase: "cart_preview",
-        suggestedFollowUps: ["Yes, confirm spending", "Edit cart"],
+        suggestedFollowUps: ["View my cart", "Yes, confirm order"],
+        memoryPatch,
+      };
+    }
+
+    if (
+      input.pendingRequiresHighValue &&
+      !input.pendingHighValueSecondConfirmed &&
+      !input.lastAssistantAskedHighValue &&
+      memory.pendingAction !== "confirm_high_value_second"
+    ) {
+      const totalLabel = input.pendingTotalAmount ? `₹${input.pendingTotalAmount}` : "over ₹2,000";
+      writeReply(
+        `**High-Value Safeguard Check (> ₹2,000):** Your order total is **${totalLabel}**.\nAs a separate second confirmation step, please reply once more with **"Yes, finalize high-value order"** (or **"Confirm spending ${totalLabel}"**) before I place it.`
+      );
+      return {
+        assistantText: emittedTexts.join(""),
+        assistantParts: [{ type: "text", text: emittedTexts.join("") }],
+        phase: "cart_preview",
+        suggestedFollowUps: [
+          `Yes, finalize high-value order`,
+          "Edit cart",
+          "Clear cart",
+        ],
+        memoryPatch: { pendingAction: "confirm_high_value_second" },
+      };
+    }
+
+    if (input.pendingRequiresHighValue && !input.pendingHighValueSecondConfirmed) {
+      const hvConfirm = await emitTool("confirm_high_value_order", {
+        confirmation_id: input.pendingConfId,
+        ...(typeof input.pendingTotalAmount === "number"
+          ? { approved_total: input.pendingTotalAmount }
+          : {}),
+      });
+      if (hvConfirm.isError) {
+        writeReply(
+          String(
+            hvConfirm.parsed.message ||
+              "Could not verify separate high-value approval. Please preview your cart again."
+          )
+        );
+        return {
+          assistantText: emittedTexts.join(""),
+          assistantParts: [{ type: "text", text: emittedTexts.join("") }],
+          phase: "cart_preview",
+          suggestedFollowUps: ["Preview order again", "Edit cart"],
+          memoryPatch: { pendingAction: null },
+        };
+      }
+    }
+
+    const placeRes = await emitTool("place_order", {
+      confirmation_id: input.pendingConfId,
+    });
+    if (placeRes.isError) {
+      writeReply(String(placeRes.parsed.message || "Could not place the order right now."));
+      return {
+        assistantText: emittedTexts.join(""),
+        assistantParts: [{ type: "text", text: emittedTexts.join("") }],
+        phase: "cart_preview",
+        suggestedFollowUps: ["View my cart", "Preview order"],
         memoryPatch,
       };
     }
@@ -1019,25 +1244,33 @@ export async function runGuidedFallbackTurn(
             ? Math.max(0, currQty - intent.value)
             : intent.value;
 
-    const unitPrice = Number(target.unit_price ?? 0);
-    if (nextQty > 0 && unitPrice * nextQty > user.budget) {
-      writeReply(
-        `Making it **${nextQty}× ${target.name}** would come to ~**₹${unitPrice * nextQty}** before GST, exceeding your **₹${user.budget}** budget. Would you prefer keeping **${currQty}**, raising your budget, or finding a more affordable combination?`
-      );
-      return {
-        assistantText: emittedTexts.join(""),
-        assistantParts: [{ type: "text", text: emittedTexts.join("") }],
-        phase: "cart_preview",
-        suggestedFollowUps: [`Keep ${currQty}`, "Find cheaper options", "Override budget"],
-        memoryPatch: { pendingClarification: "budget_exceeded_on_quantity_change" },
-      };
-    }
-
     const upd = await emitTool("update_quantity", {
       dish_id: String(target.dish_id),
       quantity: nextQty,
     });
     if (upd.isError) {
+      if (upd.parsed.error_code === "BUDGET_EXCEEDED") {
+        const projTotal = Number(upd.parsed.projected_total ?? 0);
+        const overBy = Number(upd.parsed.over_by ?? 0);
+        const activeCap = Number(upd.parsed.active_budget ?? user.budget);
+        writeReply(
+          `Updating **${target.name}** to **${nextQty}×** brings your total (incl. GST & delivery) to **₹${projTotal}**, which is **₹${overBy}** over your active **₹${activeCap}** budget. Reply **"Authorize ₹${projTotal} for this cart"** if you'd like me to unlock that amount, or keep **${currQty}×**.`
+        );
+        return {
+          assistantText: emittedTexts.join(""),
+          assistantParts: [{ type: "text", text: emittedTexts.join("") }],
+          phase: "cart_preview",
+          suggestedFollowUps: [`Keep ${currQty}`, `Authorize ₹${projTotal} for this cart`, "Show cheaper options"],
+          memoryPatch: {
+            pendingAction: `authorize_budget:${JSON.stringify({
+              dish_id: String(target.dish_id),
+              quantity: nextQty,
+              max_total: projTotal,
+              replace_restaurant: false,
+            })}`,
+          },
+        };
+      }
       writeReply(String(upd.parsed.message || "Could not update item quantity."));
     } else if (nextQty <= 0) {
       writeReply(`Removed **${target.name}** from your cart.`);
@@ -1176,20 +1409,53 @@ export async function runGuidedFallbackTurn(
     const orders = (hist.parsed.orders as Array<{ items: Array<{ dish_id: string; quantity: number }>; restaurant_name: string }>) ?? [];
     const prev = orders.find((o) => o.items?.length > 0);
     if (prev) {
+      let repeatErr: { parsed: Record<string, unknown>; dishId: string; qty: number; replace: boolean } | null = null;
       for (let i = 0; i < prev.items.length; i++) {
-        await emitTool("add_to_cart", {
+        const res = await emitTool("add_to_cart", {
           dish_id: prev.items[i].dish_id,
           quantity: prev.items[i].quantity,
           replace_restaurant: i === 0,
-          allow_budget_override: true,
         });
+        if (res.isError) {
+          repeatErr = {
+            parsed: res.parsed,
+            dishId: prev.items[i].dish_id,
+            qty: prev.items[i].quantity,
+            replace: i === 0,
+          };
+          break;
+        }
       }
-      const pv = await emitTool("preview_order", {});
-      writeReply(
-        pv.isError
-          ? String(pv.parsed.message || "Re-added previous items.")
-          : `Re-added your previous order from **${prev.restaurant_name}** (**₹${pv.parsed.total_amount}** incl. GST · ETA **${pv.parsed.delivery_eta_minutes}m**). Say **"confirm"** to place it!`
-      );
+      if (repeatErr) {
+        if (repeatErr.parsed.error_code === "BUDGET_EXCEEDED") {
+          const projTotal = Number(repeatErr.parsed.projected_total ?? 0);
+          writeReply(
+            `Repeating that order from **${prev.restaurant_name}** comes to **₹${projTotal}** (incl. GST & delivery), which exceeds your **₹${user.budget}** budget. Say **"Authorize ₹${projTotal} for this cart"** to proceed or explore lighter options.`
+          );
+          return {
+            assistantText: emittedTexts.join(""),
+            assistantParts: [{ type: "text", text: emittedTexts.join("") }],
+            phase: "clarifying",
+            suggestedFollowUps: [`Authorize ₹${projTotal} for this cart`, "Show cheaper options"],
+            memoryPatch: {
+              pendingAction: `authorize_budget:${JSON.stringify({
+                dish_id: repeatErr.dishId,
+                quantity: repeatErr.qty,
+                max_total: projTotal,
+                replace_restaurant: repeatErr.replace,
+              })}`,
+            },
+          };
+        }
+        writeReply(String(repeatErr.parsed.message || "Could not repeat that order safely right now."));
+      } else {
+        const pv = await emitTool("preview_order", {});
+        writeReply(
+          pv.isError
+            ? String(pv.parsed.message || "Re-added previous items.")
+            : `Re-added your previous order from **${prev.restaurant_name}** (**₹${pv.parsed.total_amount}** incl. GST · ETA **${pv.parsed.delivery_eta_minutes}m**). Say **"confirm"** to place it!`
+        );
+      }
     } else {
       writeReply(`No previous order to repeat yet! Tell me what you feel like eating in **${user.city}**.`);
     }

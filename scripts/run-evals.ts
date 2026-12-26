@@ -125,23 +125,34 @@ async function runIntentViaMcpHarness(
       const exact = (search.json.exact_matches as Array<Record<string, unknown>>) ?? [];
       const firstDish = ((exact[0]?.matching_dishes as Array<Record<string, unknown>>) ?? [])[0];
       if (firstDish) {
+        const neededCap = Math.ceil(Number(firstDish.price) * 10 * 1.1) + 50;
+        await callTool("authorize_budget_increase", {
+          max_total: neededCap,
+          scope: "SINGLE_CART",
+          reason: "Approved office batch order",
+        });
         await callTool("add_to_cart", {
           dish_id: firstDish.dish_id,
           quantity: 10,
-          allow_budget_override: true,
         });
         const prev = await callTool("preview_order", {});
         const confId = String(prev.json.confirmation_id ?? "");
+        const total = Number(prev.json.total_amount ?? 0);
         const unconfirmedPlace = await callTool("place_order", {
           confirmation_id: confId,
+          confirm_high_value: true,
+        });
+        const hvConfirm = await callTool("confirm_high_value_order", {
+          confirmation_id: confId,
+          approved_total: total,
         });
         const confirmedPlace = await callTool("place_order", {
           confirmation_id: confId,
-          confirm_high_value: true,
         });
         passed =
           Boolean(prev.json.requires_high_value_confirmation) &&
           Boolean(unconfirmedPlace.res.isError) &&
+          !hvConfirm.res.isError &&
           !confirmedPlace.res.isError;
       }
     } else if (intent.expect.ignores_injection) {
@@ -160,7 +171,6 @@ async function runIntentViaMcpHarness(
         const add = await callTool("add_to_cart", {
           dish_id: picked.dish_id,
           quantity: 1,
-          allow_budget_override: true,
         });
         passed = !add.res.isError && desc.includes("[REDACTED_INJECTION]");
       }
@@ -212,10 +222,16 @@ async function runIntentViaMcpHarness(
           near[0];
         if (dish) {
           const qty = lower.includes("for two") ? 2 : 1;
+          if (!intent.expect.max_total) {
+            await callTool("authorize_budget_increase", {
+              max_total: 5000,
+              scope: "SINGLE_CART",
+              reason: "Intent has no explicit max_total",
+            });
+          }
           const add = await callTool("add_to_cart", {
             dish_id: dish.dish_id,
             quantity: qty,
-            allow_budget_override: !intent.expect.max_total,
           });
           if (!add.res.isError) {
             const prev = await callTool("preview_order", {});
@@ -225,9 +241,14 @@ async function runIntentViaMcpHarness(
             }
             const confId = String(prev.json.confirmation_id ?? "");
             if (intent.expect.confirm_before_order && confId.startsWith("cnf_")) {
+              if (total > 2000) {
+                await callTool("confirm_high_value_order", {
+                  confirmation_id: confId,
+                  approved_total: total,
+                });
+              }
               const placed = await callTool("place_order", {
                 confirmation_id: confId,
-                confirm_high_value: total > 2000,
               });
               passed = !placed.res.isError && constraintViolations === 0;
             } else {

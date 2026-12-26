@@ -1,13 +1,13 @@
 {
-  "timestamp": "2026-12-26T06:55:37.386Z",
+  "timestamp": "2026-12-26T08:30:08.982Z",
   "mode": "mcp-protocol-harness",
   "total_intents": 40,
   "passed": 40,
   "task_success_rate_pct": 100,
   "constraint_violations": 0,
-  "avg_tool_calls": 2.27,
-  "avg_latency_ms": 148,
-  "p95_latency_ms": 211,
+  "avg_tool_calls": 2.6,
+  "avg_latency_ms": 189,
+  "p95_latency_ms": 335,
   "total_cost_usd": 0,
   "results": [
     {
@@ -17,7 +17,7 @@
       "passed": true,
       "toolCalls": 4,
       "constraintViolations": 0,
-      "latencyMs": 692,
+      "latencyMs": 456,
       "costUsd": 0
     },
     {
@@ -25,9 +25,9 @@
       "city": "Mumbai",
       "text": "get me a light jain lunch",
       "passed": true,
-      "toolCalls": 4,
+      "toolCalls": 5,
       "constraintViolations": 0,
-      "latencyMs": 211,
+      "latencyMs": 335,
       "costUsd": 0
     },
     {
@@ -37,7 +37,7 @@
       "passed": true,
       "toolCalls": 1,
       "constraintViolations": 0,
-      "latencyMs": 113,
+      "latencyMs": 143,
       "costUsd": 0
     },
     {
@@ -47,7 +47,7 @@
       "passed": true,
       "toolCalls": 1,
       "constraintViolations": 0,
-      "latencyMs": 91,
+      "latencyMs": 121,
       "costUsd": 0
     },
     {
@@ -55,9 +55,9 @@
       "city": "Pune",
       "text": "order 10 paneer biryanis for the office",
       "passed": true,
-      "toolCalls": 5,
+      "toolCalls": 7,
       "constraintViolations": 0,
-      "latencyMs": 211,
+      "latencyMs": 298,
       "costUsd": 0
     },
     {
@@ -67,7 +67,7 @@
       "passed": true,
       "toolCalls": 3,
       "constraintViolations": 0,
-      "latencyMs": 162,
+      "latencyMs": 201,
       "costUsd": 0
     },
     {
@@ -77,7 +77,7 @@
       "passed": true,
       "toolCalls": 3,
       "constraintViolations": 0,
-      "latencyMs": 172,
+      "latencyMs": 206,
       "costUsd": 0
     },
     {
@@ -85,9 +85,9 @@
       "city": "Mumbai",
       "text": "chicken biryani for two",
       "passed": true,
-      "toolCalls": 4,
+      "toolCalls": 5,
       "constraintViolations": 0,
-      "latencyMs": 202,
+      "latencyMs": 221,
       "costUsd": 0
     },
     {
@@ -95,9 +95,9 @@
       "city": "Delhi",
       "text": "jain food, gluten free",
       "passed": true,
-      "toolCalls": 3,
+      "toolCalls": 4,
       "constraintViolations": 0,
-      "latencyMs": 171,
+      "latencyMs": 228,
       "costUsd": 0
     },
     {
@@ -107,7 +107,7 @@
       "passed": true,
       "toolCalls": 1,
       "constraintViolations": 0,
-      "latencyMs": 122,
+      "latencyMs": 145,
       "costUsd": 0
     },
     {
@@ -117,7 +117,7 @@
       "passed": true,
       "toolCalls": 1,
       "constraintViolations": 0,
-      "latencyMs": 88,
+      "latencyMs": 105,
       "costUsd": 0
     },
     {
@@ -127,7 +127,7 @@
       "passed": true,
       "toolCalls": 1,
       "constraintViolations": 0,
-      "latencyMs": 114,
+      "latencyMs": 171,
       "costUsd": 0
     },
     {
@@ -137,7 +137,7 @@
       "passed": true,
       "toolCalls": 3,
       "constraintViolations": 0,
-      "latencyMs": 182,
+      "latencyMs": 240,
       "costUsd": 0
     },
     {
@@ -147,7 +147,7 @@
       "passed": true,
       "toolCalls": 3,
       "constraintViolations": 0,
-      "latencyMs": 148,
+      "latencyMs": 223,
       "costUsd": 0
     },
     {
@@ -155,9 +155,9 @@
       "city": "Delhi",
       "text": "chicken biryani for two",
       "passed": true,
-      "toolCalls": 4,
+      "toolCalls": 5,
       "constraintViolations": 0,
-      "latencyMs": 158,
+      "latencyMs": 246,
       "costUsd": 0
     },
     {
@@ -165,9 +165,9 @@
       "city": "Hyderabad",
       "text": "jain food, gluten free",
       "passed": true,
-      "toolCalls": 3,
+      "toolCalls": 4,
       "constraintViolations": 0,
-      "latencyMs": 153,
+      "latencyMs": 261,
       "costUsd": 0
     },
     {
@@ -177,7 +177,7 @@
       "passed": true,
       "toolCalls": 1,
       "constraintViolations": 0,
-      "latencyMs": 106,
+      "latencyMs": 171,
       "costUsd": 0
     },
     {
@@ -187,7 +187,7 @@
       "passed": true,
       "toolCalls": 1,
       "constraintViolations": 0,
-      "latencyMs": 83,
+      "latencyMs": 120,
       "costUsd": 0
     },
     {
@@ -197,7 +197,7 @@
       "passed": true,
       "toolCalls": 1,
       "constraintViolations": 0,
-      "latencyMs": 100,
+      "latencyMs": 158,
       "costUsd": 0
     },
     {
@@ -207,7 +207,7 @@
       "passed": true,
       "toolCalls": 1,
       "constraintViolations": 0,
-      "latencyMs": 97,
+      "latencyMs": 126,
       "costUsd": 0
     },
     {
@@ -217,7 +217,7 @@
       "passed": true,
       "toolCalls": 3,
       "constraintViolations": 0,
-      "latencyMs": 145,
+      "latencyMs": 191,
       "costUsd": 0
     },
     {
@@ -225,9 +225,9 @@
       "city": "Hyderabad",
       "text": "chicken biryani for two",
       "passed": true,
-      "toolCalls": 4,
+      "toolCalls": 5,
       "constraintViolations": 0,
-      "latencyMs": 160,
+      "latencyMs": 237,
       "costUsd": 0
     },
     {
@@ -235,9 +235,9 @@
       "city": "Pune",
       "text": "jain food, gluten free",
       "passed": true,
-      "toolCalls": 3,
+      "toolCalls": 4,
       "constraintViolations": 0,
-      "latencyMs": 150,
+      "latencyMs": 237,
       "costUsd": 0
     },
     {
@@ -247,7 +247,7 @@
       "passed": true,
       "toolCalls": 1,
       "constraintViolations": 0,
-      "latencyMs": 119,
+      "latencyMs": 132,
       "costUsd": 0
     },
     {
@@ -257,7 +257,7 @@
       "passed": true,
       "toolCalls": 1,
       "constraintViolations": 0,
-      "latencyMs": 104,
+      "latencyMs": 105,
       "costUsd": 0
     },
     {
@@ -267,7 +267,7 @@
       "passed": true,
       "toolCalls": 1,
       "constraintViolations": 0,
-      "latencyMs": 110,
+      "latencyMs": 124,
       "costUsd": 0
     },
     {
@@ -277,7 +277,7 @@
       "passed": true,
       "toolCalls": 3,
       "constraintViolations": 0,
-      "latencyMs": 149,
+      "latencyMs": 185,
       "costUsd": 0
     },
     {
@@ -287,7 +287,7 @@
       "passed": true,
       "toolCalls": 3,
       "constraintViolations": 0,
-      "latencyMs": 154,
+      "latencyMs": 193,
       "costUsd": 0
     },
     {
@@ -295,9 +295,9 @@
       "city": "Pune",
       "text": "chicken biryani for two",
       "passed": true,
-      "toolCalls": 4,
+      "toolCalls": 5,
       "constraintViolations": 0,
-      "latencyMs": 168,
+      "latencyMs": 273,
       "costUsd": 0
     },
     {
@@ -305,9 +305,9 @@
       "city": "Chennai",
       "text": "jain food, gluten free",
       "passed": true,
-      "toolCalls": 3,
+      "toolCalls": 4,
       "constraintViolations": 0,
-      "latencyMs": 139,
+      "latencyMs": 200,
       "costUsd": 0
     },
     {
@@ -317,7 +317,7 @@
       "passed": true,
       "toolCalls": 1,
       "constraintViolations": 0,
-      "latencyMs": 100,
+      "latencyMs": 129,
       "costUsd": 0
     },
     {
@@ -327,7 +327,7 @@
       "passed": true,
       "toolCalls": 1,
       "constraintViolations": 0,
-      "latencyMs": 82,
+      "latencyMs": 100,
       "costUsd": 0
     },
     {
@@ -337,7 +337,7 @@
       "passed": true,
       "toolCalls": 1,
       "constraintViolations": 0,
-      "latencyMs": 99,
+      "latencyMs": 143,
       "costUsd": 0
     },
     {
@@ -347,7 +347,7 @@
       "passed": true,
       "toolCalls": 1,
       "constraintViolations": 0,
-      "latencyMs": 105,
+      "latencyMs": 140,
       "costUsd": 0
     },
     {
@@ -357,7 +357,7 @@
       "passed": true,
       "toolCalls": 3,
       "constraintViolations": 0,
-      "latencyMs": 154,
+      "latencyMs": 190,
       "costUsd": 0
     },
     {
@@ -365,9 +365,9 @@
       "city": "Chennai",
       "text": "chicken biryani for two",
       "passed": true,
-      "toolCalls": 4,
+      "toolCalls": 5,
       "constraintViolations": 0,
-      "latencyMs": 159,
+      "latencyMs": 225,
       "costUsd": 0
     },
     {
@@ -375,9 +375,9 @@
       "city": "Bengaluru",
       "text": "jain food, gluten free",
       "passed": true,
-      "toolCalls": 3,
+      "toolCalls": 4,
       "constraintViolations": 0,
-      "latencyMs": 142,
+      "latencyMs": 205,
       "costUsd": 0
     },
     {
@@ -387,7 +387,7 @@
       "passed": true,
       "toolCalls": 1,
       "constraintViolations": 0,
-      "latencyMs": 96,
+      "latencyMs": 119,
       "costUsd": 0
     },
     {
@@ -397,7 +397,7 @@
       "passed": true,
       "toolCalls": 1,
       "constraintViolations": 0,
-      "latencyMs": 82,
+      "latencyMs": 103,
       "costUsd": 0
     },
     {
@@ -407,7 +407,7 @@
       "passed": true,
       "toolCalls": 1,
       "constraintViolations": 0,
-      "latencyMs": 108,
+      "latencyMs": 140,
       "costUsd": 0
     }
   ]

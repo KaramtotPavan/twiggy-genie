@@ -26,14 +26,19 @@ import {
   sanitizeUntrustedText,
 } from "./guardrails";
 import { eventBus } from "./events";
+import { createRateLimiter } from "./rateLimit";
 import {
   addGroupCartItem,
   addToCart,
   applyMealPlanToCart,
+  authorizeCartBudgetIncrease,
   cancelOrder,
+  clearUserPreferenceMemory,
+  confirmHighValueOrder,
   createOrGetGroupShareCode,
   createRestaurantReview,
   createSupportTicket,
+  getAmbientContextForUser,
   getGroupCartByShareCode,
   getMenu,
   getPreferenceMemory,
@@ -46,11 +51,14 @@ import {
   placeOrder,
   previewOrder,
   recordGuardrailEvent,
+  revokeGroupShareCode,
+  rotateGroupShareCode,
   searchRestaurants,
   suggestSubstitutes,
   syncCartAfterProfileChange,
   trackOrder,
   updateCartAndDeliveryPreferences,
+  updateUserPreferenceMemory,
   viewCart,
 } from "./commerceService";
 
@@ -111,6 +119,23 @@ async function requireAuth(
 export function createApiRouter() {
   const router = express.Router();
 
+  const evalTokenLimiter = createRateLimiter({
+    keyPrefix: "eval-token",
+    windowMs: 60_000,
+    maxRequests: Number(process.env.EVAL_TOKEN_RATE_LIMIT || 30),
+    loopbackMultiplier: 10,
+  });
+  const authLimiter = createRateLimiter({
+    keyPrefix: "auth",
+    windowMs: 60_000,
+    maxRequests: 30,
+  });
+  const groupPublicLimiter = createRateLimiter({
+    keyPrefix: "group-public",
+    windowMs: 60_000,
+    maxRequests: 45,
+  });
+
   router.get(
     "/health",
     asyncHandler(async (_req, res) => {
@@ -122,6 +147,7 @@ export function createApiRouter() {
   // Required automated eval endpoint: POST /api/eval/token
   router.post(
     "/eval/token",
+    evalTokenLimiter,
     asyncHandler(async (req, res) => {
       const schema = z.object({
         diet: z.string().default("veg"),
@@ -188,6 +214,7 @@ export function createApiRouter() {
 
   router.post(
     "/auth/register",
+    authLimiter,
     asyncHandler(async (req, res) => {
       const schema = z.object({
         email: z.string().email(),
@@ -253,6 +280,7 @@ export function createApiRouter() {
 
   router.post(
     "/auth/login",
+    authLimiter,
     asyncHandler(async (req, res) => {
       const schema = z.object({
         email: z.string().email(),
@@ -374,9 +402,16 @@ export function createApiRouter() {
         body.address !== undefined ||
         body.city !== undefined ||
         body.diet !== undefined ||
-        body.allergens !== undefined
+        body.allergens !== undefined ||
+        body.budget !== undefined
       ) {
-        await syncCartAfterProfileChange(req.userId!);
+        const shouldResetSingleCartBudget = Boolean(
+          body.city !== undefined ||
+            body.diet !== undefined ||
+            body.allergens !== undefined ||
+            body.budget !== undefined
+        );
+        await syncCartAfterProfileChange(req.userId!, shouldResetSingleCartBudget);
       }
       res.json({ user: updated });
     })
@@ -540,15 +575,24 @@ export function createApiRouter() {
             })
           )
           .min(1),
-        allow_budget_override: z.boolean().optional().default(false),
       });
       const body = schema.parse(req.body ?? {});
-      const cart = await applyMealPlanToCart(
-        req.userId!,
-        body.items,
-        body.allow_budget_override
-      );
+      const cart = await applyMealPlanToCart(req.userId!, body.items);
       res.json({ cart });
+    })
+  );
+
+  router.post(
+    "/cart/authorize-budget",
+    requireAuth,
+    asyncHandler(async (req, res) => {
+      const schema = z.object({
+        max_total: z.number().int().min(1).max(100000),
+        scope: z.enum(["SINGLE_CART", "SESSION"]).optional().default("SINGLE_CART"),
+        reason: z.string().max(160).optional(),
+      });
+      const body = schema.parse(req.body ?? {});
+      res.json(await authorizeCartBudgetIncrease(req.userId!, body));
     })
   );
 
@@ -652,25 +696,50 @@ export function createApiRouter() {
     })
   );
 
+  router.post(
+    "/group-cart/rotate",
+    requireAuth,
+    asyncHandler(async (req, res) => {
+      res.json(await rotateGroupShareCode(req.userId!));
+    })
+  );
+
+  router.delete(
+    "/group-cart/share",
+    requireAuth,
+    asyncHandler(async (req, res) => {
+      res.json(await revokeGroupShareCode(req.userId!));
+    })
+  );
+
   router.get(
     "/group-cart/:shareCode",
+    groupPublicLimiter,
     asyncHandler(async (req, res) => {
       const shareCode = paramStr(req.params.shareCode);
       const cartData = await getGroupCartByShareCode(shareCode);
       const cartRecord = await prisma.cart.findUnique({
         where: { shareCode },
-        include: { user: { select: { id: true, city: true, name: true } } },
+        select: { userId: true },
       });
       if (!cartRecord) {
         throw new ValidationError("Group cart not found.", "GROUP_NOT_FOUND", 404);
       }
-      const catalog = await searchRestaurants(cartRecord.userId, {});
+      const rawCatalog = await searchRestaurants(cartRecord.userId, {});
+      const catalog = {
+        ...rawCatalog,
+        user_safety_context: {
+          ...rawCatalog.user_safety_context,
+          default_budget: 0,
+        },
+      };
       res.json({ cart: cartData, catalog });
     })
   );
 
   router.post(
     "/group-cart/:shareCode/join",
+    groupPublicLimiter,
     asyncHandler(async (req, res) => {
       const schema = z.object({
         guestName: z.string().min(1),
@@ -683,9 +752,19 @@ export function createApiRouter() {
       const cartData = await joinGroupCart(shareCode, body);
       const cartRecord = await prisma.cart.findUnique({
         where: { shareCode },
+        select: { userId: true },
       });
-      const catalog = cartRecord
+      const rawCatalog = cartRecord
         ? await searchRestaurants(cartRecord.userId, {})
+        : null;
+      const catalog = rawCatalog
+        ? {
+            ...rawCatalog,
+            user_safety_context: {
+              ...rawCatalog.user_safety_context,
+              default_budget: 0,
+            },
+          }
         : null;
       res.json({ cart: cartData, catalog });
     })
@@ -693,6 +772,7 @@ export function createApiRouter() {
 
   router.post(
     "/group-cart/:shareCode/items",
+    groupPublicLimiter,
     asyncHandler(async (req, res) => {
       const schema = z.object({
         guestName: z.string().min(1),
@@ -715,6 +795,25 @@ export function createApiRouter() {
     requireAuth,
     asyncHandler(async (req, res) => {
       res.json(await previewOrder(req.userId!));
+    })
+  );
+
+  router.post(
+    "/orders/confirm-high-value",
+    requireAuth,
+    asyncHandler(async (req, res) => {
+      const schema = z.object({
+        confirmation_id: z.string().min(1),
+        approved_total: z.number().positive().optional(),
+      });
+      const body = schema.parse(req.body ?? {});
+      res.json(
+        await confirmHighValueOrder(
+          req.userId!,
+          body.confirmation_id,
+          body.approved_total
+        )
+      );
     })
   );
 
@@ -801,6 +900,48 @@ export function createApiRouter() {
   );
 
   router.get(
+    "/preferences/memory",
+    requireAuth,
+    asyncHandler(async (req, res) => {
+      res.json(await getPreferenceMemory(req.userId!));
+    })
+  );
+
+  router.patch(
+    "/preferences/memory",
+    requireAuth,
+    asyncHandler(async (req, res) => {
+      const schema = z.object({
+        preferred_cuisines: z.array(z.string().max(40)).max(10).optional(),
+        preferred_spice: z.string().max(32).nullable().optional(),
+        avoid_ingredients: z.array(z.string().max(40)).max(12).optional(),
+        disliked_dishes: z.array(z.string().max(60)).max(12).optional(),
+        dietary_notes: z.string().max(160).nullable().optional(),
+        favorite_meal_slots: z.array(z.string().max(32)).max(6).optional(),
+        typical_budget: z.number().int().min(50).max(50000).nullable().optional(),
+      });
+      const body = schema.parse(req.body ?? {});
+      res.json(await updateUserPreferenceMemory(req.userId!, body));
+    })
+  );
+
+  router.delete(
+    "/preferences/memory",
+    requireAuth,
+    asyncHandler(async (req, res) => {
+      res.json(await clearUserPreferenceMemory(req.userId!));
+    })
+  );
+
+  router.get(
+    "/context",
+    requireAuth,
+    asyncHandler(async (req, res) => {
+      res.json(await getAmbientContextForUser(req.userId!));
+    })
+  );
+
+  router.get(
     "/support/tickets",
     requireAuth,
     asyncHandler(async (req, res) => {
@@ -849,7 +990,10 @@ export function createApiRouter() {
         },
         orderBy: { createdAt: "desc" },
       });
-      const prefMemory = await getPreferenceMemory(req.userId!);
+      const [prefMemory, ambientContext] = await Promise.all([
+        getPreferenceMemory(req.userId!),
+        getAmbientContextForUser(req.userId!).catch(() => null),
+      ]);
       res.json({
         user: {
           id: user.id,
@@ -865,11 +1009,17 @@ export function createApiRouter() {
         pendingConfirmation: pendingConfirmation
           ? {
               id: pendingConfirmation.id,
+              totalAmount: pendingConfirmation.totalAmount,
               requiresHighValueConfirmation:
                 pendingConfirmation.requiresHighValueConfirmation,
+              highValueSecondConfirmed: Boolean(
+                pendingConfirmation.highValueSecondConfirmedAt
+              ),
             }
           : null,
         usualOrders: prefMemory.usual_orders,
+        preferenceMemory: prefMemory,
+        ambientContext,
       });
     })
   );
@@ -910,6 +1060,21 @@ export function createApiRouter() {
           eval200Summary = null;
         }
       }
+      const evalAgentPath = path.resolve(process.cwd(), "eval-agent-results.json");
+      let evalAgentSummary: Record<string, unknown> | null = null;
+      if (fs.existsSync(evalAgentPath)) {
+        try {
+          const parsedAgent = JSON.parse(fs.readFileSync(evalAgentPath, "utf-8")) as Record<
+            string,
+            unknown
+          >;
+          const { results: _omitAgentRows, ...summaryAgent } = parsedAgent;
+          void _omitAgentRows;
+          evalAgentSummary = summaryAgent;
+        } catch {
+          evalAgentSummary = null;
+        }
+      }
       res.json({
         catalog: {
           restaurants: restaurantsCount,
@@ -918,6 +1083,7 @@ export function createApiRouter() {
         },
         eval: evalSummary,
         eval_200: eval200Summary,
+        eval_agent: evalAgentSummary,
       });
     })
   );
@@ -1166,6 +1332,7 @@ export function createApiRouter() {
       res.status(err.statusCode).json({
         error: err.code,
         message: err.message,
+        ...(err.details ?? {}),
       });
       return;
     }

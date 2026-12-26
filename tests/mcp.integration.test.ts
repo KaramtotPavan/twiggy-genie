@@ -251,7 +251,7 @@ describe("Live Streamable HTTP /mcp & Zero-Trust Guardrail Integration", () => {
       expect(hvPreview.requires_high_value_confirmation).toBe(true);
       const hvConfId = String(hvPreview.confirmation_id);
 
-      // Without confirm_high_value: true -> blocked
+      // Without second approval -> blocked
       const missingHv = await conn.client.callTool({
         name: "place_order",
         arguments: { confirmation_id: hvConfId },
@@ -261,10 +261,30 @@ describe("Live Streamable HTTP /mcp & Zero-Trust Guardrail Integration", () => {
         "HIGH_VALUE_CONFIRMATION_REQUIRED"
       );
 
-      // With confirm_high_value: true -> succeeds with same confirmation_id
-      const placedRes = await conn.client.callTool({
+      // AI-generated boolean alone MUST NOT bypass two-step confirmation
+      const bypassAttempt = await conn.client.callTool({
         name: "place_order",
         arguments: { confirmation_id: hvConfId, confirm_high_value: true },
+      });
+      expect(bypassAttempt.isError).toBe(true);
+      expect(parseToolJson(bypassAttempt).error_code).toBe(
+        "HIGH_VALUE_CONFIRMATION_REQUIRED"
+      );
+
+      // Trusted second confirmation -> bound to exact confirmation_id & total -> succeeds
+      const hvConfirmRes = await conn.client.callTool({
+        name: "confirm_high_value_order",
+        arguments: {
+          confirmation_id: hvConfId,
+          approved_total: Number(hvPreview.total_amount),
+        },
+      });
+      expect(hvConfirmRes.isError).toBeFalsy();
+      expect(parseToolJson(hvConfirmRes).high_value_second_confirmed).toBe(true);
+
+      const placedRes = await conn.client.callTool({
+        name: "place_order",
+        arguments: { confirmation_id: hvConfId },
       });
       expect(placedRes.isError).toBeFalsy();
       const placed = parseToolJson(placedRes);
@@ -440,11 +460,29 @@ describe("Live Streamable HTTP /mcp & Zero-Trust Guardrail Integration", () => {
       expect(overBudgetAdd.isError).toBe(true);
       expect(parseToolJson(overBudgetAdd).error_code).toBe("BUDGET_EXCEEDED");
 
-      // Override explicitly succeeds and records over-budget status + UNKNOWN kitchen cross-contamination check
+      // Blind allow_budget_override without authorization MUST still fail
+      const blindOverride = await conn.client.callTool({
+        name: "add_to_cart",
+        arguments: { dish_id: "D0001", quantity: 1, allow_budget_override: true },
+      });
+      expect(blindOverride.isError).toBe(true);
+      expect(parseToolJson(blindOverride).error_code).toBe("BUDGET_EXCEEDED");
+
+      // Explicit scoped authorization succeeds and records over-budget status + UNKNOWN kitchen check
+      const authBudgetRes = await conn.client.callTool({
+        name: "authorize_budget_increase",
+        arguments: {
+          max_total: 500,
+          scope: "SINGLE_CART",
+          reason: "User approved ₹500 cart cap in test",
+        },
+      });
+      expect(authBudgetRes.isError).toBeFalsy();
+
       const overrideRes = parseToolJson(
         await conn.client.callTool({
           name: "add_to_cart",
-          arguments: { dish_id: "D0001", quantity: 1, allow_budget_override: true },
+          arguments: { dish_id: "D0001", quantity: 1 },
         })
       );
       expect((overrideRes.budget_status as Record<string, unknown>).within_budget).toBe(false);
@@ -604,8 +642,16 @@ describe("Live Streamable HTTP /mcp & Zero-Trust Guardrail Integration", () => {
       pickedDishId = firstDish.dish_id;
 
       await client.callTool({
+        name: "authorize_budget_increase",
+        arguments: {
+          max_total: 2500,
+          scope: "SINGLE_CART",
+          reason: "Test multi-quantity preference check",
+        },
+      });
+      await client.callTool({
         name: "add_to_cart",
-        arguments: { dish_id: pickedDishId, quantity: 2, allow_budget_override: true },
+        arguments: { dish_id: pickedDishId, quantity: 2 },
       });
 
       const prefsRes = await fetch(`${baseUrl}/api/cart/preferences`, {
@@ -730,8 +776,12 @@ describe("Live Streamable HTTP /mcp & Zero-Trust Guardrail Integration", () => {
 
     try {
       await client.callTool({
+        name: "authorize_budget_increase",
+        arguments: { max_total: 1000, scope: "SINGLE_CART", reason: "Price tamper test" },
+      });
+      await client.callTool({
         name: "add_to_cart",
-        arguments: { dish_id: targetDish.dish_id, quantity: 1, allow_budget_override: true },
+        arguments: { dish_id: targetDish.dish_id, quantity: 1 },
       });
       const previewRes = await client.callTool({ name: "preview_order", arguments: {} });
       const preview = parseToolJson(previewRes) as { confirmation_id: string };

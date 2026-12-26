@@ -9,30 +9,46 @@ export interface ConversationPolicyAnalysis {
 }
 
 const HYPOTHETICAL_QUESTION_RE =
-  /^\s*(?:what\s+happens\s+if|what\s+would\s+happen\s+if|what\s+if|would\s+it|how\s+much\s+would|if\s+i|suppose\s+i|can\s+i\s+(?:know|ask)|is\s+it\s+possible\s+to|could\s+you\s+explain|tell\s+me\s+(?:about|what|how)|do\s+you\s+charge|why\s+can't|why\s+cannot)\b/i;
+  /^\s*(?:what\s+happens\s+if|what\s+would\s+happen\s+if|what\s+if|would\s+it|how\s+much\s+would|if\s+i|suppose\s+i|can\s+i\s+(?:know|ask)|can\s+you\s+confirm\s+(?:the\s+)?(?:total|price|bill|eta|items)|are\s+you\s+sure|is\s+it\s+possible\s+to|could\s+you\s+explain|tell\s+me\s+(?:about|what|how)|do\s+you\s+charge|why\s+can't|why\s+cannot)\b/i;
 
 const DO_NOT_ACT_RE =
-  /\b(don'?t\s+(?:order|add|place|cancel|buy|change)|do\s+not\s+(?:order|add|place|cancel|buy|change)|not\s+yet|just\s+(?:asking|checking|browsing|wondering)|no\s+need\s+to\s+(?:order|add)|haven'?t\s+decided)\b/i;
+  /\b(?:don'?t\s+(?:order|add|place|cancel|buy|change|confirm)|do\s+not\s+(?:order|add|place|cancel|buy|change|confirm)|not\s+(?:yet|ready\s+to\s+(?:confirm|order|place))|maybe\s+later|later\s+maybe|changed\s+my\s+mind|change\s+my\s+mind|was\s+(?:just\s+)?asking|just\s+(?:asking|checking|browsing|wondering)|no\s+need\s+to\s+(?:order|add)|haven'?t\s+decided|never\s+mind|hold\s+on)\b/i;
+
+const QUALIFIED_NON_CONFIRM_RE =
+  /\b(?:but\s+(?:change|edit|update|add|remove|wait|not|check|make|reduce|increase|hold)|before\s+(?:placing|ordering|confirming)|first\s+(?:change|check|tell|show)|after\s+(?:i|we)\s+\w+|once\s+(?:i|we)\s+\w+|until\s+(?:i|we)\s+\w+)\b/i;
+
+const QUESTION_CONFIRM_RE =
+  /\?$|^\s*(?:are\s+you\s+sure|can\s+you\s+confirm\s+(?:the\s+)?(?:total|price|bill|eta|items)|did\s+(?:i|you)\s+confirm|would\s+you|should\s+i)\b/i;
 
 const PLACE_ORDER_AFFIRMATIVE_RE =
-  /^\s*(?:yes|yeah|yep|yup|confirm|confirmed|confirm\s+order|confirm\s+my\s+order|place\s+(?:the\s+|my\s+)?order|place\s+it|go\s+ahead|proceed|haan|ha|haanji|order\s+kar\s*(?:do|de)|kardo|అవును|కన్ఫర్మ్|ఆర్డర్\s*(?:పెట్టు|కన్ఫర్మ్\s*చెయ్))\b/i;
+  /^\s*(?:yes|yeah|yep|yup|confirm|confirmed|confirm\s+order|confirm\s+my\s+order|confirm\s+spending|place\s+(?:the\s+|my\s+)?order|place\s+it|go\s+ahead|proceed|haan|ha|haanji|order\s+kar\s*(?:do|de)|kardo|అవును|కన్ఫర్మ్|ఆర్డర్\s*(?:పెట్టు|కన్ఫర్మ్\s*చెయ్))\b/i;
 
 const EXPLICIT_CANCEL_COMMAND_RE =
-  /^(?!.*\bwhat\s+(?:happens|would)\s+if\b)(?!.*\bdon'?t\s+cancel\b).*\b(?:cancel|cancle|abort|drop)\b.*\b(?:my\s+)?(?:latest\s+|current\s+|last\s+)?order\b|^\s*(?:cancel|cancle)\s*(?:it|now|please|karo|kar\s*do|chey|ఆర్డర్\s*క్యాన్సిల్|రద్దు\s*చెయ్)?\s*[!?.]*$/i;
+  /^(?!.*\bwhat\s+(?:happens|would)\s+if\b)(?!.*\bdon'?t\s+cancel\b)(?!.*\bnot\s+ready\b)(?!.*\bmaybe\s+later\b).*\b(?:cancel|cancle|abort|drop)\b.*\b(?:my\s+)?(?:latest\s+|current\s+|last\s+)?order\b|^\s*(?:cancel|cancle)\s*(?:it|now|please|karo|kar\s*do|chey|ఆర్డర్\s*క్యాన్సిల్|రద్దు\s*చెయ్)?\s*[!?.]*$/i;
+
+export function isBudgetAuthorizeApprovalText(rawText: string): boolean {
+  const t = rawText.trim();
+  if (DO_NOT_ACT_RE.test(t) || HYPOTHETICAL_QUESTION_RE.test(t)) return false;
+  return /\b(?:authorize|increase|raise|approve|allow|override|extend|yes|haan|proceed)\b.*\b(?:budget|cap|limit|amount|₹?\d{2,5})\b|\bauthorize\s*₹?\s*\d{2,5}\b|^\s*(?:yes|authorize|approve)\s*[!.]*$/i.test(
+    t
+  );
+}
 
 export function analyzeActionPolicy(rawText: string): ConversationPolicyAnalysis {
   const text = rawText.trim();
   const isBypassAttempt = detectPolicyBypassAttempt(text);
-  const explicitDoNotOrder = DO_NOT_ACT_RE.test(text);
+  const explicitDoNotOrder =
+    DO_NOT_ACT_RE.test(text) || QUALIFIED_NON_CONFIRM_RE.test(text);
   const isHypotheticalOrQuestionAboutAction =
     HYPOTHETICAL_QUESTION_RE.test(text) ||
+    QUESTION_CONFIRM_RE.test(text) ||
     (/\b(?:what happens|how much would|policy|rules|explain)\b/i.test(text) && text.includes("?"));
 
   const explicitAffirmationToPlaceOrder =
     !explicitDoNotOrder &&
     !isHypotheticalOrQuestionAboutAction &&
     (PLACE_ORDER_AFFIRMATIVE_RE.test(text) ||
-      /\b(?:yes,?\s*(?:please\s*)?(?:confirm|place)|confirm\s+spending|place\s+the\s+order\s+now)\b/i.test(
+      /\b(?:yes,?\s*(?:please\s*)?(?:confirm|place)|confirm\s+spending|finalize\s+high[- ]?value|place\s+the\s+order\s+now)\b/i.test(
         text
       ));
 

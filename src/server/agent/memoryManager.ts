@@ -352,7 +352,7 @@ export function extractSuggestedHistory(
         msgText += `${part.text}\n`;
         if (!checkedLastText) {
           checkedLastText = true;
-          if (/exceeds\s*₹?\s*2,?000|confirm\s+spending|₹2,?000/i.test(part.text)) {
+          if (/high-value\s+safeguard\s+check|separate\s+(?:additional|second)\s+confirmation|yes,\s*finalize\s+high-value\s+order/i.test(part.text)) {
             lastAssistantAskedHighValue = true;
           }
           if (/which delivery address/i.test(part.text)) {

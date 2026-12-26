@@ -9,3 +9,6 @@ dist/
 data/*.zip
 tsconfig.tsbuildinfo
 *.zip
+recovery/
+twiggy-genie/
+review-pack/
