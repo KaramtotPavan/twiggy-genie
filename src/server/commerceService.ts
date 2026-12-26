@@ -2923,19 +2923,19 @@ function buildDeliveryPartnerTelemetry(
   const riderLng = Number((restLng + (userLng - restLng) * routeFraction).toFixed(5));
 
   const milestoneMap: Record<OrderStatus, string> = {
-    PLACED: `Order sent to ${restaurantName}. Assigning nearby partner...`,
-    ACCEPTED: `${partner.name} accepted your pickup and is heading to ${restaurantName} (${PARTNER_SPEED_KMH} km/h).`,
-    PREPARING: `${partner.name} reached ${restaurantName} while food is freshly packed.`,
-    OUT_FOR_DELIVERY: `${partner.name} is cruising at ${PARTNER_SPEED_KMH} km/h — ${remainingKm} km away in ${city}.`,
+    PLACED: `Order sent to ${restaurantName}. Assigning nearby courier...`,
+    ACCEPTED: `${partner.name} accepted your pickup and is heading to ${restaurantName}.`,
+    PREPARING: `${partner.name} is at ${restaurantName} while your meal is freshly packed.`,
+    OUT_FOR_DELIVERY: `${partner.name} is on the way — ${remainingKm} km away in ${city}.`,
     DELIVERED: `Order handed over safely at your doorstep by ${partner.name}.`,
     CANCELLED: "Delivery assignment cancelled.",
   };
 
   const delayNotice =
     status === "PREPARING" && hash % 3 === 0
-      ? "Kitchen steam check in progress (+2 mins buffer already reflected in ETA)"
+      ? "Freshness check in progress (+2 mins buffer already reflected in ETA)"
       : status === "OUT_FOR_DELIVERY" && hash % 2 === 0
-        ? "Mild junction traffic ahead; rider maintaining safe 50 km/h city pace"
+        ? "Light junction traffic along the corridor — arrival ETA updated automatically."
         : null;
 
   return {
@@ -2960,7 +2960,7 @@ function buildDeliveryPartnerTelemetry(
     checkpoints: [
       { label: restaurantName, reached: progressPct >= 10 },
       { label: "Kitchen Packed", reached: progressPct >= 44 },
-      { label: `En Route (${PARTNER_SPEED_KMH} km/h)`, reached: progressPct >= 60 },
+      { label: "On the Way", reached: progressPct >= 60 },
       { label: "Your Doorstep", reached: progressPct >= 100 },
     ],
   };

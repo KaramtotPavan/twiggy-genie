@@ -434,19 +434,16 @@ export default function HomePage() {
   const retriedNoMeterRef = useRef(false);
   const fallbackBusyRef = useRef(false);
   const [liveRiderProgress, setLiveRiderProgress] = useState<Record<string, number>>({});
-  const [isCartInView, setIsCartInView] = useState(false);
-  const cartSectionRef = useRef<HTMLDivElement | null>(null);
+  const [cartOpen, setCartOpen] = useState(false);
 
   useEffect(() => {
-    const el = cartSectionRef.current;
-    if (!el || typeof IntersectionObserver === "undefined") return;
-    const observer = new IntersectionObserver(
-      ([entry]) => setIsCartInView(entry.isIntersecting),
-      { threshold: 0.15 }
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [user?.id, activeTab]);
+    if (!cartOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setCartOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [cartOpen]);
   const chatEndRef = useRef<HTMLDivElement | null>(null);
   const loadSeqRef = useRef(0);
 
@@ -802,6 +799,7 @@ export default function HomePage() {
               parsed.data.guestName
             )} joined! Checkout locked until conflicting items are removed.`
           );
+          setCartOpen(true);
           void refreshAllState();
         } else if (
           parsed.type === "ORDER_STATUS_CHANGED" ||
@@ -1077,6 +1075,7 @@ export default function HomePage() {
     setExpandedMenu(null);
     setShowLocationPicker(false);
     setShowFloatingGenie(false);
+    setCartOpen(false);
   }
 
   function handleGoHome() {
@@ -2174,7 +2173,7 @@ export default function HomePage() {
         alternatives: e.payload.safe_alternatives ?? [],
         retryAction,
       });
-      cartSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      setCartOpen(true);
       return true;
     }
     return false;
@@ -2290,6 +2289,7 @@ export default function HomePage() {
       await navigator.clipboard?.writeText(url).catch(() => undefined);
       setCopiedLink(true);
       setUiNotice(`Group link active: ${url} (open it in a 2nd tab as a friend!)`);
+      setCartOpen(true);
       setTimeout(() => setCopiedLink(false), 2500);
     } catch (err) {
       setUiNotice(
@@ -2383,7 +2383,7 @@ export default function HomePage() {
       setBudgetPrompt(null);
       await refreshAllState();
       setUiNotice(`Re-added items from ${order.restaurant_name} to your cart!`);
-      cartSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      setCartOpen(true);
     };
     try {
       await runReorder();
@@ -2435,9 +2435,10 @@ export default function HomePage() {
       setHighValueStage("IDLE");
       setSelectedTrackOrderId(null);
       setDismissedLiveStripOrderId(null);
+      setCartOpen(false);
       setActiveTab("orders");
       await refreshAllState();
-      setUiNotice("Order placed! Track your live 50 km/h delivery in the Orders & Track section.");
+      setUiNotice("Order placed! Track your delivery live in the Orders section.");
     } catch (err) {
       setUiNotice(err instanceof Error ? err.message : "Place order blocked");
     }
@@ -2494,7 +2495,7 @@ export default function HomePage() {
       setBudgetPrompt(null);
       await refreshAllState();
       setUiNotice("Applied optimized meal plan cleanly to your cart!");
-      cartSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      setCartOpen(true);
     };
     try {
       await runPlan();
@@ -2704,7 +2705,7 @@ export default function HomePage() {
               </h1>
               <p className="mx-auto mt-3 max-w-2xl text-xs text-indigo-100 sm:text-sm">
                 Smart AI ordering with automatic dietary &amp; allergy protection, shared
-                group carts, GST itemized billing, live 50 km/h delivery partner tracking,
+                group carts, GST itemized billing, live courier route tracking,
                 and 24×7 Twiggy Care Support.
               </p>
             </div>
@@ -2735,7 +2736,7 @@ export default function HomePage() {
                 },
                 {
                   title: "LIVE RIDER & CARE",
-                  sub: "50 KM/H MAP + 24×7 DESK",
+                  sub: "LIVE ROUTE MAP + 24×7 DESK",
                   offer: "SSE TRACKER & HELP",
                   img: "/images/services/live-track.svg",
                   tab: "orders" as ActiveTab,
@@ -3293,13 +3294,19 @@ export default function HomePage() {
             </button>
             <button
               type="button"
-              onClick={() =>
-                cartSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" })
-              }
-              className="inline-flex items-center gap-1.5 rounded-full bg-teal-600 px-3.5 py-1.5 font-bold text-white shadow-sm hover:bg-teal-700"
+              onClick={() => setCartOpen((v) => !v)}
+              aria-expanded={cartOpen}
+              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 font-bold text-white shadow-sm transition ${
+                cartOpen
+                  ? "bg-indigo-700 ring-2 ring-teal-300"
+                  : "bg-teal-600 hover:bg-teal-700"
+              }`}
             >
               <ShoppingBag className="h-3.5 w-3.5" />
-              {totalCartItems} {totalCartItems === 1 ? "Item" : "Items"}
+              <span>
+                {totalCartItems} {totalCartItems === 1 ? "Item" : "Items"}
+                {totalCartItems > 0 && cart ? ` · ₹${cart.pricing.totalAmount}` : ""}
+              </span>
             </button>
           </div>
         </div>
@@ -3455,21 +3462,33 @@ export default function HomePage() {
         )}
 
         {uiNotice && (
-          <div className="mb-4 flex items-center justify-between rounded-2xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-xs font-medium text-indigo-950 shadow-sm">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-xs font-medium text-indigo-950 shadow-sm">
             <span>{uiNotice}</span>
-            <button
-              type="button"
-              onClick={() => setUiNotice(null)}
-              className="font-bold text-indigo-700 hover:underline"
-            >
-              Dismiss
-            </button>
+            <div className="flex items-center gap-3">
+              {totalCartItems > 0 && !cartOpen && /cart|group/i.test(uiNotice) && (
+                <button
+                  type="button"
+                  onClick={() => setCartOpen(true)}
+                  className="inline-flex items-center gap-1 rounded-full bg-teal-600 px-3 py-1 text-[11px] font-bold text-white hover:bg-teal-700"
+                >
+                  Open Cart
+                  <ArrowRight className="h-3 w-3" />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setUiNotice(null)}
+                className="font-bold text-indigo-700 hover:underline"
+              >
+                Dismiss
+              </button>
+            </div>
           </div>
         )}
 
-        <div className="grid gap-5 lg:grid-cols-12">
-          {/* LEFT MAIN COLUMN: 4 Dedicated Service Sections */}
-          <section className="flex min-w-0 flex-col gap-4 lg:col-span-8">
+        <div>
+          {/* FULL-WIDTH MAIN WORKSPACE: 4 Dedicated Service Sections (Cart opens via top header pill) */}
+          <section className="flex min-w-0 flex-col gap-4">
             {/* Compact Non-Intrusive Live Dispatch Strip (Only shown for active in-transit orders outside Orders tab) */}
             {activeInFlightOrder &&
               activeTab !== "orders" &&
@@ -4001,7 +4020,7 @@ export default function HomePage() {
                     No exact restaurant matches for these filters in {user.city}.
                   </div>
                 ) : (
-                  <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     {sortedRestaurants.map((rest) => {
                       const isExpanded = expandedRestId === rest.restaurant_id;
                       const isRedacted = rest.description.includes(
@@ -4012,7 +4031,7 @@ export default function HomePage() {
                           key={rest.restaurant_id}
                           className={`overflow-hidden rounded-2xl border bg-white shadow-sm transition hover:shadow-md ${
                             isExpanded
-                              ? "sm:col-span-2 border-indigo-500"
+                              ? "sm:col-span-2 lg:col-span-3 border-indigo-500"
                               : "border-indigo-100"
                           } ${!rest.is_open ? "opacity-80" : ""}`}
                         >
@@ -5204,38 +5223,60 @@ export default function HomePage() {
               </div>
             )}
           </section>
+        </div>
+      </div>
 
-          {/* RIGHT STICKY SIDEBAR: Cart + Delivery Address Selector + GST Bill + Group Link */}
-          <aside className="flex min-w-0 flex-col gap-4 lg:col-span-4">
-            <div
-              ref={cartSectionRef}
-              className="rounded-2xl border border-indigo-100 bg-white p-4 text-xs shadow-sm"
-            >
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-1.5">
-                <div className="flex items-center gap-2 text-sm font-extrabold text-slate-900">
-                  <ShoppingBag className="h-4 w-4 text-indigo-600" />
-                  Your Cart
-                </div>
-                <div className="flex items-center gap-1.5">
-                  {cart && cart.items.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => void handleClearCart()}
-                      className="rounded-full border border-rose-200 bg-rose-50 px-2.5 py-1 text-[10px] font-bold text-rose-700 hover:bg-rose-100"
-                    >
-                      Clear Cart
-                    </button>
-                  )}
+      {/* DEDICATED SLIDE-OVER CART & CHECKOUT DRAWER (Triggered from Top Header Cart Button) */}
+      {cartOpen && (
+        <div
+          className="fixed inset-0 z-50 flex justify-end bg-slate-950/55 backdrop-blur-[2px]"
+          onClick={() => setCartOpen(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Your Cart and Checkout"
+        >
+          <aside
+            className="flex h-full w-full max-w-md flex-col border-l border-indigo-100 bg-white text-xs shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-indigo-100 px-4 py-3.5">
+              <div className="flex items-center gap-2 text-sm font-extrabold text-slate-900">
+                <ShoppingBag className="h-4 w-4 text-indigo-600" />
+                <span>
+                  Your Cart{" "}
+                  {totalCartItems > 0 ? `(${totalCartItems})` : ""}
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                {cart && cart.items.length > 0 && (
                   <button
                     type="button"
-                    onClick={handleShareGroup}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-indigo-300 bg-indigo-50 px-3 py-1 text-[11px] font-bold text-indigo-700 hover:bg-indigo-100"
+                    onClick={() => void handleClearCart()}
+                    className="rounded-full border border-rose-200 bg-rose-50 px-2.5 py-1 text-[10px] font-bold text-rose-700 hover:bg-rose-100"
                   >
-                    <Users className="h-3.5 w-3.5" />
-                    {cart?.share_code ? "Group Active" : "Share Group Link"}
+                    Clear Cart
                   </button>
-                </div>
+                )}
+                <button
+                  type="button"
+                  onClick={handleShareGroup}
+                  className="inline-flex items-center gap-1 rounded-full border border-indigo-300 bg-indigo-50 px-2.5 py-1 text-[11px] font-bold text-indigo-700 hover:bg-indigo-100"
+                >
+                  <Users className="h-3.5 w-3.5" />
+                  {cart?.share_code ? "Group Active" : "Share Group"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCartOpen(false)}
+                  aria-label="Close Cart Drawer"
+                  className="rounded-full border border-slate-200 bg-slate-100 p-1.5 text-slate-600 hover:bg-slate-200 hover:text-slate-900"
+                >
+                  <X className="h-4 w-4" />
+                </button>
               </div>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-4">
 
               {groupUrl && (
                 <div className="mb-3 flex items-center justify-between gap-2 rounded-xl border border-teal-200 bg-teal-50 px-3 py-2 text-[11px]">
@@ -5326,8 +5367,19 @@ export default function HomePage() {
               )}
 
               {!cart || cart.items.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-slate-300 py-8 text-center text-slate-500">
-                  Your cart is empty. Add items from Food Delivery or ask Genie AI!
+                <div className="rounded-xl border border-dashed border-slate-300 px-4 py-10 text-center text-slate-500">
+                  <div>Your cart is empty. Add items from Food Delivery or ask Genie AI!</div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCartOpen(false);
+                      setActiveTab("delivery");
+                    }}
+                    className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-indigo-700"
+                  >
+                    <Store className="h-3.5 w-3.5" />
+                    Explore Restaurants
+                  </button>
                 </div>
               ) : (
                 <div className="space-y-3">
@@ -5933,15 +5985,15 @@ export default function HomePage() {
             </div>
           </aside>
         </div>
-      </div>
+      )}
 
       {/* Floating Bottom-Right Genie AI Assistant Launcher & Popup Drawer */}
       <div
         className={`fixed right-4 z-50 sm:right-6 ${
-          totalCartItems > 0 && !isCartInView ? "bottom-20 lg:bottom-6" : "bottom-5 lg:bottom-6"
+          totalCartItems > 0 && !cartOpen ? "bottom-20 lg:bottom-6" : "bottom-5 lg:bottom-6"
         } ${
-          !showFloatingGenie && (isCartInView || activeTab === "chat")
-            ? "hidden lg:block"
+          cartOpen || (!showFloatingGenie && activeTab === "chat")
+            ? "hidden"
             : ""
         }`}
       >
@@ -6233,8 +6285,8 @@ export default function HomePage() {
         </div>
       </div>
 
-      {/* Mobile Sticky Bottom Cart Bar (auto-hides when user scrolls into the Cart section) */}
-      {totalCartItems > 0 && cart && !isCartInView && (
+      {/* Mobile Sticky Bottom Cart Bar (opens Cart Drawer) */}
+      {totalCartItems > 0 && cart && !cartOpen && (
         <div className="fixed bottom-0 left-0 right-0 z-40 border-t border-indigo-200 bg-white px-4 py-2.5 shadow-lg lg:hidden">
           <div className="mx-auto flex max-w-7xl items-center justify-between gap-3">
             <div>
@@ -6248,9 +6300,7 @@ export default function HomePage() {
             </div>
             <button
               type="button"
-              onClick={() =>
-                cartSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
-              }
+              onClick={() => setCartOpen(true)}
               className="rounded-xl bg-teal-600 px-4 py-2 text-xs font-extrabold text-white shadow-sm hover:bg-teal-700"
             >
               View Cart &amp; Confirm

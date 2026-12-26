@@ -203,7 +203,7 @@ export function LiveRiderMap({
     }
     if (isMoving) {
       return {
-        badge: `${geometry.speedKmh} km/h Live`,
+        badge: "On the Way",
         badgeTone: "bg-indigo-600 text-white",
         detail: `${geometry.remainingKm} km away · ~${geometry.liveEtaMin}m arrival`,
       };
@@ -410,9 +410,9 @@ export function LiveRiderMap({
                       : 22
                 })`}
               >
-                <rect x="-42" y="-8" width="84" height="16" rx="8" fill="#0F172A" stroke="#2DD4BF" strokeWidth="1" />
+                <rect x="-40" y="-8" width="80" height="16" rx="8" fill="#0F172A" stroke="#2DD4BF" strokeWidth="1" />
                 <text x="0" y="2.8" textAnchor="middle" fontSize="7.3" fill="#5EEAD4" fontWeight="800">
-                  {firstName} · {geometry.speedKmh} km/h
+                  {firstName} · ~{geometry.liveEtaMin}m away
                 </text>
               </g>
             </g>

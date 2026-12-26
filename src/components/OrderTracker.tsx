@@ -276,9 +276,11 @@ export function OrderTracker({
                       {partner.rating}
                     </span>
                   </div>
-                  <div className="text-xs font-medium text-slate-500">
-                    {partner.vehicle}
-                    {partner.is_simulated ? " · Simulated 50 km/h dispatch" : ""}
+                  <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs font-medium text-slate-500">
+                    <span>{partner.vehicle}</span>
+                    <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-indigo-700">
+                      Express Courier
+                    </span>
                   </div>
                 </div>
               </div>
