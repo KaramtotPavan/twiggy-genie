@@ -1,6 +1,7 @@
 import type { UIMessage } from "ai";
 import { prisma } from "../prisma";
 import type { ConversationConstraints, NluDishCandidate } from "../genieNlu";
+import type { Limits } from "./constraints";
 
 export interface ConversationMemoryState {
   topic?: string;
@@ -13,6 +14,7 @@ export interface ConversationMemoryState {
   recommendedDishes: NluDishCandidate[];
   historyDishes: NluDishCandidate[];
   lastComparisonIds: string[];
+  limits?: Limits;
   pendingAction?: string | null;
   pendingClarification?: string | null;
   activeLanguage: "en" | "hi" | "te";
@@ -56,6 +58,10 @@ function sanitizeMemory(raw: unknown): ConversationMemoryState {
     lastComparisonIds: Array.isArray(obj.lastComparisonIds)
       ? obj.lastComparisonIds.map(String).slice(0, 6)
       : [],
+    limits:
+      obj.limits && typeof obj.limits === "object"
+        ? (obj.limits as Limits)
+        : undefined,
     pendingAction: typeof obj.pendingAction === "string" ? obj.pendingAction : null,
     pendingClarification:
       typeof obj.pendingClarification === "string" ? obj.pendingClarification : null,
@@ -339,6 +345,10 @@ export function extractSuggestedHistory(
           ...(typeof inp.max_price === "number" ? { max_price: inp.max_price } : {}),
           ...(typeof inp.max_eta_minutes === "number"
             ? { max_eta_minutes: inp.max_eta_minutes }
+            : {}),
+          ...(inp.max_price !== undefined ? { max_price: Number(inp.max_price) } : {}),
+          ...(inp.max_eta_minutes !== undefined
+            ? { max_eta_minutes: Number(inp.max_eta_minutes) }
             : {}),
           ...(inp.spice_level !== undefined
             ? { spice_level: inp.spice_level as string | number }

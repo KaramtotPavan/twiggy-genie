@@ -33,6 +33,11 @@ export function dishMatchesDiet(
 }
 
 const CANONICAL_ALLERGEN_MAP: Record<string, string> = {
+  మూంగ్‌ఫలి: "peanut",
+  పల్లీలు: "peanut",
+  मूंगफली: "peanut",
+  दूध: "dairy",
+  పాలు: "dairy",
   peanut: "peanut",
   peanuts: "peanut",
   groundnut: "peanut",

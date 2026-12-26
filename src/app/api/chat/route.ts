@@ -73,6 +73,7 @@ export async function POST(req: Request) {
   };
 
   return orchestrateGenieChat({
+    signal: req.signal,
     messages,
     conversationId,
     languageHeader: req.headers.get("x-chat-lang"),

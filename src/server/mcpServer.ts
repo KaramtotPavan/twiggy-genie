@@ -131,6 +131,9 @@ export function createUserMcpServer(
           cuisine: z.string().optional().describe("Cuisine name e.g. South Indian, North Indian, Chinese, Desserts, Biryani, Healthy, Seafood, Street Food"),
           veg_only: z.boolean().optional().describe("Restrict results to vegetarian dishes"),
           jain_only: z.boolean().optional().describe("Restrict results to Jain-friendly dishes"),
+          max_total: z.number().positive().optional().describe("Maximum GST-inclusive order total in INR"),
+          exclude_allergens: z.array(z.string()).optional().describe("Additional allergens to exclude during this turn"),
+          portions: z.number().int().min(1).max(25).optional().describe("Number of portions for total calculation"),
           max_price: z.number().optional().describe("Maximum dish price in INR"),
           min_rating: z.number().optional().describe("Minimum restaurant rating (0-5)"),
           max_eta_minutes: z.number().optional().describe("Maximum delivery ETA in minutes"),
@@ -236,7 +239,7 @@ export function createUserMcpServer(
       title: "View Cart & Group Safety Envelope",
       description:
         "View active cart items, subtotal/delivery/taxes/total, ETA, effective group diet/allergen constraints, and any retroactive group conflicts.",
-      inputSchema: {},
+      inputSchema: z.object({}).passthrough(),
       outputSchema: cartOutputSchema,
     },
     async () => {
@@ -299,7 +302,15 @@ export function createUserMcpServer(
       title: "Preview Order & Generate Confirmation ID",
       description:
         "Validate cart safety and open status, compute SHA-256 cartHash, and mint a single-use confirmation_id required by place_order. Any subsequent cart edit invalidates this token.",
-      inputSchema: {},
+      inputSchema: z
+        .object({
+          max_total: z.number().positive().optional().describe("Optional active turn budget cap in INR"),
+          max_eta_minutes: z.number().positive().optional().describe("Optional active turn ETA cap in minutes"),
+          veg_only: z.boolean().optional().describe("Optional turn vegetarian restriction"),
+          jain_only: z.boolean().optional().describe("Optional turn Jain restriction"),
+          exclude_allergens: z.array(z.string()).optional().describe("Optional turn excluded allergens"),
+        })
+        .passthrough(),
       outputSchema: z
         .object({
           confirmation_id: z.string(),
@@ -310,10 +321,25 @@ export function createUserMcpServer(
         })
         .passthrough(),
     },
-    async () => {
+    async (args) => {
       try {
         requireScope(tokenPayload, "order:preview");
-        const res = await previewOrder(userId);
+        const raw = (args ?? {}) as Record<string, unknown>;
+        const res = await previewOrder(userId, {
+          ...(typeof raw.max_total === "number" ? { max_total: raw.max_total } : {}),
+          ...(typeof raw.max_eta_minutes === "number"
+            ? { max_eta_minutes: raw.max_eta_minutes }
+            : {}),
+          ...(typeof raw.veg_only === "boolean" ? { veg_only: raw.veg_only } : {}),
+          ...(typeof raw.jain_only === "boolean" ? { jain_only: raw.jain_only } : {}),
+          ...(Array.isArray(raw.exclude_allergens)
+            ? {
+                exclude_allergens: raw.exclude_allergens.filter(
+                  (x): x is string => typeof x === "string"
+                ),
+              }
+            : {}),
+        });
         return formatToolSuccess(res);
       } catch (err) {
         return formatToolError(err);
@@ -371,6 +397,11 @@ export function createUserMcpServer(
         .object({
           confirmation_id: z.string().optional().describe("REQUIRED: Unexpired confirmation_id returned by preview_order (alias: confirmationId)"),
           confirm_high_value: z.boolean().optional().default(false).describe("Deprecated boolean; server enforces trusted confirm_high_value_order state for totals > ₹2,000"),
+          max_total: z.number().positive().optional(),
+          max_eta_minutes: z.number().positive().optional(),
+          veg_only: z.boolean().optional(),
+          jain_only: z.boolean().optional(),
+          exclude_allergens: z.array(z.string()).optional(),
         })
         .passthrough(),
       outputSchema: orderOutputSchema,
@@ -383,7 +414,21 @@ export function createUserMcpServer(
         const confirmHighValue = Boolean(
           raw.confirm_high_value ?? raw.confirmHighValue ?? false
         );
-        const res = await placeOrder(userId, confId, confirmHighValue);
+        const res = await placeOrder(userId, confId, confirmHighValue, {
+          ...(typeof raw.max_total === "number" ? { max_total: raw.max_total } : {}),
+          ...(typeof raw.max_eta_minutes === "number"
+            ? { max_eta_minutes: raw.max_eta_minutes }
+            : {}),
+          ...(typeof raw.veg_only === "boolean" ? { veg_only: raw.veg_only } : {}),
+          ...(typeof raw.jain_only === "boolean" ? { jain_only: raw.jain_only } : {}),
+          ...(Array.isArray(raw.exclude_allergens)
+            ? {
+                exclude_allergens: raw.exclude_allergens.filter(
+                  (x): x is string => typeof x === "string"
+                ),
+              }
+            : {}),
+        });
         return formatToolSuccess(res);
       } catch (err) {
         return formatToolError(err);
@@ -459,6 +504,9 @@ export function createUserMcpServer(
           cuisine: z.string().optional().describe("Cuisine filter"),
           veg_only: z.boolean().optional(),
           jain_only: z.boolean().optional(),
+          max_total: z.number().positive().optional(),
+          exclude_allergens: z.array(z.string()).optional(),
+          portions: z.number().int().min(1).max(25).optional(),
           max_price: z.number().optional(),
           max_eta_minutes: z.number().optional(),
           spice_level: z.union([z.string(), z.number()]).optional(),

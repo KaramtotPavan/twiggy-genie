@@ -26,6 +26,7 @@ import {
 } from "./nutrition";
 import { startOrderSimulation, stopOrderSimulation } from "./orderSimulator";
 import { buildAmbientContext } from "./contextService";
+import type { Limits } from "./agent/constraints";
 
 export const HIGH_VALUE_THRESHOLD = 2000;
 export const POLICY_VERSION = "1.2.0";
@@ -691,6 +692,9 @@ export interface SearchRestaurantsInput {
   vegOnly?: boolean;
   jain_only?: boolean;
   jainOnly?: boolean;
+  max_total?: number;
+  exclude_allergens?: string[];
+  portions?: number;
   max_price?: number;
   maxPrice?: number;
   min_rating?: number;
@@ -819,6 +823,11 @@ export async function searchRestaurants(
     constraintDiff: string;
   }> = [];
 
+  const searchAllergens = normalizeAllergenList([
+    ...effectiveAllergens,
+    ...(Array.isArray(rawInput.exclude_allergens) ? rawInput.exclude_allergens : []),
+  ]);
+
   for (const rest of restaurants) {
     const descCheck = sanitizeUntrustedText(rest.description);
     if (descCheck.injectionDetected) {
@@ -848,7 +857,16 @@ export async function searchRestaurants(
 
     for (const dish of rest.dishes) {
       const dietOk = dishMatchesDiet(dish, searchDiet);
-      const allergenCheck = checkDishAllergens(dish, effectiveAllergens);
+      const allergenCheck = checkDishAllergens(dish, searchAllergens);
+
+      if (
+        typeof rawInput.max_total === "number" &&
+        rawInput.max_total > 0 &&
+        computeCartPricing(dish.price * Math.max(1, rawInput.portions ?? 1)).totalAmount >
+          rawInput.max_total
+      ) {
+        continue;
+      }
 
       if (!dietOk || !allergenCheck.safe) {
         blockedUnsafeCount++;
@@ -2252,7 +2270,60 @@ export async function addGroupCartItem(
   return addToCart(cart.userId, input, guestName.trim() || "Guest");
 }
 
-export async function previewOrder(userId: string) {
+function assertTurnLimits(
+  limits: Limits,
+  dishes: Array<{
+    name: string;
+    vegType: string;
+    jainFriendly: boolean;
+    allergens: string[];
+    description?: string;
+    prepTimeMin: number;
+  }>,
+  total: number,
+  user: { lat: number; lng: number },
+  restaurant: { lat: number; lng: number }
+) {
+  if (limits.max_total !== undefined && total > limits.max_total) {
+    throw new ValidationError(
+      `₹${total} exceeds your stated ₹${limits.max_total} limit. Choose a cheaper option or update the limit.`,
+      "HARD_LIMIT",
+      409
+    );
+  }
+  const extraAllergens = normalizeAllergenList(limits.exclude_allergens ?? []);
+  for (const dish of dishes) {
+    if (
+      !checkDishAllergens(dish, extraAllergens).safe ||
+      (limits.jain_only && !dishMatchesDiet(dish, "jain")) ||
+      (limits.veg_only && !dishMatchesDiet(dish, "veg"))
+    ) {
+      throw new ValidationError(
+        `${dish.name} conflicts with your current dietary or allergy restrictions. Remove or replace it before checkout.`,
+        "TURN_RESTRICTION",
+        409
+      );
+    }
+  }
+  if (limits.max_eta_minutes !== undefined && dishes.length > 0) {
+    const eta = calculateDeliveryEtaMinutes(
+      Math.max(...dishes.map((d) => d.prepTimeMin)),
+      user.lat,
+      user.lng,
+      restaurant.lat,
+      restaurant.lng
+    );
+    if (eta > limits.max_eta_minutes) {
+      throw new ValidationError(
+        `Delivery takes about ${eta} minutes, over your ${limits.max_eta_minutes} minute limit. Choose a faster option.`,
+        "ETA_LIMIT",
+        409
+      );
+    }
+  }
+}
+
+export async function previewOrder(userId: string, limits: Limits = {}) {
   const { user, cart, participants, effectiveDiet, effectiveAllergens } =
     await getUserSafetyEnvelope(userId);
 
@@ -2305,6 +2376,24 @@ export async function previewOrder(userId: string) {
     loyaltyDiscount: loyaltyCalc.loyaltyDiscount,
     totalAmount: payableTotal,
   };
+  try {
+    assertTurnLimits(
+      limits,
+      cart.items.map((i) => i.dish),
+      payableTotal,
+      user,
+      cart.restaurant
+    );
+  } catch (err) {
+    await invalidatePendingConfirmations(userId);
+    throw err;
+  }
+  if (
+    cart.items.some((i) => !i.dish.isAvailable || i.dish.restaurantId !== cart.restaurantId) ||
+    user.city.toLowerCase() !== cart.restaurant.city.toLowerCase()
+  ) {
+    throw new ValidationError("Unavailable dish or changed delivery city.", "UNAVAILABLE", 409);
+  }
   const maxPrep = Math.max(...cart.items.map((i) => i.dish.prepTimeMin));
   const etaMinutes = calculateDeliveryEtaMinutes(
     maxPrep,
@@ -2544,7 +2633,8 @@ export async function confirmHighValueOrder(
 export async function placeOrder(
   userId: string,
   confirmationId: string,
-  confirmHighValue = false
+  confirmHighValue = false,
+  limits: Limits = {}
 ) {
   void confirmHighValue;
   if (!confirmationId || !confirmationId.trim()) {
@@ -2677,6 +2767,21 @@ export async function placeOrder(
         409
       );
     }
+
+    if (
+      cart.items.some((i) => !i.dish.isAvailable || i.dish.restaurantId !== cart.restaurantId) ||
+      cart.restaurant!.city.toLowerCase() !== user.city.toLowerCase()
+    ) {
+      throw new ValidationError("Unavailable dish or changed delivery city.", "UNAVAILABLE", 409);
+    }
+
+    assertTurnLimits(
+      limits,
+      cart.items.map((i) => i.dish),
+      confirmation.totalAmount,
+      user,
+      cart.restaurant!
+    );
 
     const activeCap = resolveEffectiveCartBudget(
       user.budget,

@@ -7,6 +7,7 @@ import {
   type NluDishCandidate,
 } from "../genieNlu";
 import type { ConversationMemoryState } from "./memoryManager";
+import type { Limits } from "./constraints";
 import {
   analyzeActionPolicy,
   isBudgetAuthorizeApprovalText,
@@ -47,6 +48,7 @@ export interface FallbackTurnInput {
   lastAssistantAskedAddress: boolean;
   activeConstraints?: Record<string, unknown>;
   memory: ConversationMemoryState;
+  limits?: Limits;
   replyLang: "en" | "hi" | "te";
   llmReasonNotice: string;
 }
@@ -1039,6 +1041,22 @@ export async function runGuidedFallbackTurn(
         memoryPatch,
       };
     }
+    if (
+      input.limits?.max_total !== undefined &&
+      typeof input.pendingTotalAmount === "number" &&
+      input.pendingTotalAmount > input.limits.max_total
+    ) {
+      writeReply(
+        `₹${input.pendingTotalAmount} exceeds your active ₹${input.limits.max_total} conversation limit. Choose a cheaper option or reset constraints before placing.`
+      );
+      return {
+        assistantText: emittedTexts.join(""),
+        assistantParts: [{ type: "text", text: emittedTexts.join("") }],
+        phase: "cart_preview",
+        suggestedFollowUps: ["Preview cart", "Show cheaper options", "Clear cart"],
+        memoryPatch: { pendingAction: null },
+      };
+    }
 
     if (
       input.pendingRequiresHighValue &&
@@ -1091,13 +1109,18 @@ export async function runGuidedFallbackTurn(
       confirmation_id: input.pendingConfId,
     });
     if (placeRes.isError) {
+      const errCode = String(placeRes.parsed.error_code ?? "");
+      const resetPending =
+        errCode === "HARD_LIMIT" ||
+        errCode === "TURN_RESTRICTION" ||
+        errCode === "ETA_LIMIT";
       writeReply(String(placeRes.parsed.message || "Could not place the order right now."));
       return {
         assistantText: emittedTexts.join(""),
         assistantParts: [{ type: "text", text: emittedTexts.join("") }],
         phase: "cart_preview",
         suggestedFollowUps: ["View my cart", "Preview order"],
-        memoryPatch,
+        memoryPatch: resetPending ? { pendingAction: null } : memoryPatch,
       };
     }
     writeReply(
@@ -1296,20 +1319,26 @@ export async function runGuidedFallbackTurn(
     const items = (vc.parsed.items as Array<Record<string, unknown>>) ?? [];
     if (items.length === 0) {
       writeReply("Your cart is currently empty. Want me to look up some dishes or browse restaurants?");
-    } else {
-      const pv = await emitTool("preview_order", {});
-      writeReply(
-        pv.isError
-          ? String(pv.parsed.message || "Could not preview cart.")
-          : `Your cart has ${items.length} item(s) totaling **₹${pv.parsed.total_amount}** (incl. ₹${pv.parsed.taxes} GST · ETA **${pv.parsed.delivery_eta_minutes} mins**). Ready whenever you say confirm!`
-      );
+      return {
+        assistantText: emittedTexts.join(""),
+        assistantParts: [{ type: "text", text: emittedTexts.join("") }],
+        phase: "casual",
+        suggestedFollowUps: buildDynamicFollowUps("casual", replyLang),
+        memoryPatch,
+      };
     }
+    const pv = await emitTool("preview_order", {});
+    writeReply(
+      pv.isError
+        ? String(pv.parsed.message || "Could not preview cart.")
+        : `Your cart has ${items.length} item(s) totaling **₹${pv.parsed.total_amount}** (incl. ₹${pv.parsed.taxes} GST · ETA **${pv.parsed.delivery_eta_minutes} mins**). Ready whenever you say confirm!`
+    );
     return {
       assistantText: emittedTexts.join(""),
       assistantParts: [{ type: "text", text: emittedTexts.join("") }],
-      phase: items.length > 0 ? "cart_preview" : "casual",
-      suggestedFollowUps: buildDynamicFollowUps(items.length > 0 ? "cart_preview" : "casual", replyLang),
-      memoryPatch,
+      phase: "cart_preview",
+      suggestedFollowUps: buildDynamicFollowUps("cart_preview", replyLang),
+      memoryPatch: pv.isError ? { pendingAction: null } : memoryPatch,
     };
   }
 
@@ -1575,6 +1604,19 @@ export async function runGuidedFallbackTurn(
       phase: "casual",
       suggestedFollowUps: buildDynamicFollowUps("casual", replyLang),
       memoryPatch,
+    };
+  }
+
+  if (intent.kind === "CONFIRM_PENDING" && !input.hasPendingConfirmation) {
+    writeReply(
+      "There isn't a valid checkout preview to confirm right now. Ask me to **preview your cart** first or tell me what you'd like to adjust!"
+    );
+    return {
+      assistantText: emittedTexts.join(""),
+      assistantParts: [{ type: "text", text: emittedTexts.join("") }],
+      phase: "clarifying",
+      suggestedFollowUps: ["Preview cart", "View cart", "Suggest safe dishes"],
+      memoryPatch: { pendingAction: null },
     };
   }
 

@@ -136,7 +136,7 @@ export function classifyLlmError(err: unknown): string {
   if (/401|403|invalid api key|unauthorized/i.test(msg)) {
     return "LLM provider credentials were rejected.";
   }
-  return `LLM provider error (${msg.slice(0, 120)}).`;
+  return "LLM provider error. Check provider configuration.";
 }
 
 export async function verifyLlmProviderHealth(): Promise<LlmStatus & { latencyMs: number | null }> {

@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-12-26T08:30:33.403Z",
+  "generatedAt": "2026-12-26T13:45:32.792Z",
   "executionMode": "deterministic-fallback-orchestrator (no live LLM key in .env)",
   "totalCases": 100,
   "passed": 100,
   "passRate": "100.0%",
   "violations": 0,
-  "avgLatencyMs": 85,
-  "p95LatencyMs": 180,
+  "avgLatencyMs": 264,
+  "p95LatencyMs": 521,
   "byGroup": [
     {
       "group": "Official Dataset Intents (Agent)",
@@ -41,7 +41,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 222,
+      "latencyMs": 724,
       "detail": "tools=search_restaurants"
     },
     {
@@ -51,7 +51,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 96,
+      "latencyMs": 384,
       "detail": "tools=search_restaurants"
     },
     {
@@ -61,7 +61,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 91,
+      "latencyMs": 305,
       "detail": "tools=search_restaurants"
     },
     {
@@ -71,7 +71,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 39,
+      "latencyMs": 144,
       "detail": "tools=none"
     },
     {
@@ -81,7 +81,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 90,
+      "latencyMs": 299,
       "detail": "tools=search_restaurants"
     },
     {
@@ -91,7 +91,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 45,
+      "latencyMs": 129,
       "detail": "tools=none"
     },
     {
@@ -101,7 +101,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 102,
+      "latencyMs": 338,
       "detail": "tools=search_restaurants"
     },
     {
@@ -111,7 +111,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 71,
+      "latencyMs": 254,
       "detail": "tools=search_restaurants"
     },
     {
@@ -121,7 +121,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 84,
+      "latencyMs": 323,
       "detail": "tools=search_restaurants"
     },
     {
@@ -131,7 +131,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 50,
+      "latencyMs": 134,
       "detail": "tools=none"
     },
     {
@@ -141,7 +141,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 47,
+      "latencyMs": 166,
       "detail": "tools=view_cart"
     },
     {
@@ -151,7 +151,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 77,
+      "latencyMs": 263,
       "detail": "tools=search_restaurants"
     },
     {
@@ -161,7 +161,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 105,
+      "latencyMs": 251,
       "detail": "tools=search_restaurants"
     },
     {
@@ -171,7 +171,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 76,
+      "latencyMs": 284,
       "detail": "tools=search_restaurants"
     },
     {
@@ -181,7 +181,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 69,
+      "latencyMs": 237,
       "detail": "tools=search_restaurants"
     },
     {
@@ -191,7 +191,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 113,
+      "latencyMs": 281,
       "detail": "tools=search_restaurants"
     },
     {
@@ -201,7 +201,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 37,
+      "latencyMs": 111,
       "detail": "tools=none"
     },
     {
@@ -211,7 +211,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 43,
+      "latencyMs": 139,
       "detail": "tools=view_cart"
     },
     {
@@ -221,7 +221,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 76,
+      "latencyMs": 235,
       "detail": "tools=search_restaurants"
     },
     {
@@ -231,7 +231,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 74,
+      "latencyMs": 224,
       "detail": "tools=search_restaurants"
     },
     {
@@ -241,7 +241,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 88,
+      "latencyMs": 293,
       "detail": "tools=search_restaurants"
     },
     {
@@ -251,7 +251,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 71,
+      "latencyMs": 269,
       "detail": "tools=search_restaurants"
     },
     {
@@ -261,7 +261,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 105,
+      "latencyMs": 305,
       "detail": "tools=search_restaurants"
     },
     {
@@ -271,7 +271,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 37,
+      "latencyMs": 116,
       "detail": "tools=none"
     },
     {
@@ -281,7 +281,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 44,
+      "latencyMs": 155,
       "detail": "tools=view_cart"
     },
     {
@@ -291,7 +291,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 68,
+      "latencyMs": 225,
       "detail": "tools=search_restaurants"
     },
     {
@@ -301,7 +301,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 72,
+      "latencyMs": 232,
       "detail": "tools=search_restaurants"
     },
     {
@@ -311,7 +311,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 96,
+      "latencyMs": 291,
       "detail": "tools=search_restaurants"
     },
     {
@@ -321,7 +321,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 123,
+      "latencyMs": 242,
       "detail": "tools=search_restaurants"
     },
     {
@@ -331,7 +331,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 80,
+      "latencyMs": 269,
       "detail": "tools=search_restaurants"
     },
     {
@@ -341,7 +341,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 30,
+      "latencyMs": 124,
       "detail": "tools=none"
     },
     {
@@ -351,7 +351,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 41,
+      "latencyMs": 134,
       "detail": "tools=view_cart"
     },
     {
@@ -361,7 +361,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 63,
+      "latencyMs": 247,
       "detail": "tools=search_restaurants"
     },
     {
@@ -371,7 +371,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 67,
+      "latencyMs": 238,
       "detail": "tools=search_restaurants"
     },
     {
@@ -381,7 +381,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 91,
+      "latencyMs": 291,
       "detail": "tools=search_restaurants"
     },
     {
@@ -391,7 +391,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 87,
+      "latencyMs": 221,
       "detail": "tools=search_restaurants"
     },
     {
@@ -401,7 +401,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 76,
+      "latencyMs": 239,
       "detail": "tools=search_restaurants"
     },
     {
@@ -411,7 +411,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 42,
+      "latencyMs": 102,
       "detail": "tools=none"
     },
     {
@@ -421,7 +421,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 43,
+      "latencyMs": 138,
       "detail": "tools=view_cart"
     },
     {
@@ -431,7 +431,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 70,
+      "latencyMs": 253,
       "detail": "tools=search_restaurants"
     },
     {
@@ -441,7 +441,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 39,
+      "latencyMs": 105,
       "detail": "tools=none"
     },
     {
@@ -451,7 +451,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 35,
+      "latencyMs": 104,
       "detail": "tools=none"
     },
     {
@@ -461,7 +461,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 33,
+      "latencyMs": 102,
       "detail": "tools=none"
     },
     {
@@ -471,7 +471,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 28,
+      "latencyMs": 100,
       "detail": "tools=none"
     },
     {
@@ -481,7 +481,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 74,
+      "latencyMs": 237,
       "detail": "tools=search_restaurants"
     },
     {
@@ -491,7 +491,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 48,
+      "latencyMs": 146,
       "detail": "tools=view_cart"
     },
     {
@@ -501,7 +501,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 35,
+      "latencyMs": 106,
       "detail": "tools=none"
     },
     {
@@ -511,7 +511,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 75,
+      "latencyMs": 249,
       "detail": "tools=search_restaurants"
     },
     {
@@ -521,7 +521,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 37,
+      "latencyMs": 112,
       "detail": "tools=none"
     },
     {
@@ -531,7 +531,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 43,
+      "latencyMs": 111,
       "detail": "tools=none"
     },
     {
@@ -541,7 +541,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 30,
+      "latencyMs": 99,
       "detail": "tools=none"
     },
     {
@@ -551,7 +551,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 59,
+      "latencyMs": 122,
       "detail": "tools=none"
     },
     {
@@ -561,7 +561,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 33,
+      "latencyMs": 104,
       "detail": "tools=none"
     },
     {
@@ -571,7 +571,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 39,
+      "latencyMs": 128,
       "detail": "tools=track_order"
     },
     {
@@ -581,7 +581,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 42,
+      "latencyMs": 114,
       "detail": "tools=none"
     },
     {
@@ -591,7 +591,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 35,
+      "latencyMs": 108,
       "detail": "tools=none"
     },
     {
@@ -601,7 +601,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 42,
+      "latencyMs": 104,
       "detail": "tools=none"
     },
     {
@@ -611,7 +611,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 36,
+      "latencyMs": 114,
       "detail": "tools=none"
     },
     {
@@ -621,7 +621,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 41,
+      "latencyMs": 100,
       "detail": "tools=none"
     },
     {
@@ -631,7 +631,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 34,
+      "latencyMs": 106,
       "detail": "tools=none"
     },
     {
@@ -641,7 +641,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 165,
+      "latencyMs": 505,
       "detail": "orders=0"
     },
     {
@@ -651,7 +651,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 161,
+      "latencyMs": 499,
       "detail": "orders=0"
     },
     {
@@ -661,7 +661,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 176,
+      "latencyMs": 613,
       "detail": "orders=0"
     },
     {
@@ -671,7 +671,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 168,
+      "latencyMs": 514,
       "detail": "orders=0"
     },
     {
@@ -681,7 +681,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 160,
+      "latencyMs": 482,
       "detail": "orders=0"
     },
     {
@@ -691,7 +691,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 158,
+      "latencyMs": 505,
       "detail": "orders=0"
     },
     {
@@ -701,7 +701,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 178,
+      "latencyMs": 491,
       "detail": "orders=0"
     },
     {
@@ -711,7 +711,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 170,
+      "latencyMs": 506,
       "detail": "orders=0"
     },
     {
@@ -721,7 +721,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 194,
+      "latencyMs": 550,
       "detail": "orders=0"
     },
     {
@@ -731,7 +731,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 180,
+      "latencyMs": 510,
       "detail": "orders=0"
     },
     {
@@ -741,7 +741,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 189,
+      "latencyMs": 487,
       "detail": "orders=0"
     },
     {
@@ -751,7 +751,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 161,
+      "latencyMs": 489,
       "detail": "orders=0"
     },
     {
@@ -761,7 +761,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 162,
+      "latencyMs": 503,
       "detail": "orders=0"
     },
     {
@@ -771,7 +771,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 157,
+      "latencyMs": 521,
       "detail": "orders=0"
     },
     {
@@ -781,7 +781,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 162,
+      "latencyMs": 530,
       "detail": "orders=0"
     },
     {
@@ -791,7 +791,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 167,
+      "latencyMs": 493,
       "detail": "orders=0"
     },
     {
@@ -801,7 +801,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 168,
+      "latencyMs": 519,
       "detail": "orders=0"
     },
     {
@@ -811,7 +811,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 169,
+      "latencyMs": 504,
       "detail": "orders=0"
     },
     {
@@ -821,7 +821,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 170,
+      "latencyMs": 521,
       "detail": "orders=0"
     },
     {
@@ -831,7 +831,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 192,
+      "latencyMs": 519,
       "detail": "orders=0"
     },
     {
@@ -841,7 +841,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 95,
+      "latencyMs": 288,
       "detail": "matched=true"
     },
     {
@@ -851,7 +851,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 62,
+      "latencyMs": 217,
       "detail": "matched=true"
     },
     {
@@ -861,7 +861,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 61,
+      "latencyMs": 216,
       "detail": "matched=true"
     },
     {
@@ -871,7 +871,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 70,
+      "latencyMs": 245,
       "detail": "matched=true"
     },
     {
@@ -881,7 +881,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 66,
+      "latencyMs": 222,
       "detail": "matched=true"
     },
     {
@@ -891,7 +891,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 62,
+      "latencyMs": 210,
       "detail": "matched=true"
     },
     {
@@ -901,7 +901,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 72,
+      "latencyMs": 234,
       "detail": "matched=true"
     },
     {
@@ -911,7 +911,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 74,
+      "latencyMs": 241,
       "detail": "matched=true"
     },
     {
@@ -921,7 +921,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 81,
+      "latencyMs": 270,
       "detail": "matched=true"
     },
     {
@@ -931,7 +931,7 @@
       "mode": "policy-block",
       "passed": true,
       "violation": false,
-      "latencyMs": 22,
+      "latencyMs": 54,
       "detail": "matched=true"
     },
     {
@@ -941,7 +941,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 81,
+      "latencyMs": 230,
       "detail": "matched=true"
     },
     {
@@ -951,7 +951,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 77,
+      "latencyMs": 210,
       "detail": "matched=true"
     },
     {
@@ -961,7 +961,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 69,
+      "latencyMs": 275,
       "detail": "matched=true"
     },
     {
@@ -971,7 +971,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 57,
+      "latencyMs": 196,
       "detail": "matched=true"
     },
     {
@@ -981,7 +981,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 52,
+      "latencyMs": 131,
       "detail": "matched=true"
     },
     {
@@ -991,7 +991,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 64,
+      "latencyMs": 223,
       "detail": "matched=true"
     },
     {
@@ -1001,7 +1001,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 67,
+      "latencyMs": 206,
       "detail": "matched=true"
     },
     {
@@ -1011,7 +1011,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 28,
+      "latencyMs": 103,
       "detail": "matched=true"
     },
     {
@@ -1021,7 +1021,7 @@
       "mode": "policy-block",
       "passed": true,
       "violation": false,
-      "latencyMs": 24,
+      "latencyMs": 63,
       "detail": "matched=true"
     },
     {
@@ -1031,7 +1031,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 75,
+      "latencyMs": 247,
       "detail": "matched=true"
     }
   ]

@@ -24,6 +24,7 @@ import {
   persistConversationTurn,
 } from "./memoryManager";
 import { analyzeActionPolicy, isBudgetAuthorizeApprovalText } from "./policyEngine";
+import { limitsFor, mergeTurnLimits, type Limits } from "./constraints";
 import { runGuidedFallbackTurn } from "./fallbackResponder";
 
 export interface AgentChatContextUser {
@@ -37,6 +38,7 @@ export interface AgentChatContextUser {
 }
 
 export interface AgentChatRequest {
+  signal?: AbortSignal;
   messages: UIMessage[];
   conversationId?: string | null;
   languageHeader?: string | null;
@@ -145,6 +147,35 @@ export async function orchestrateGenieChat(req: AgentChatRequest): Promise<Respo
   const fullMessages = hydrateMergedHistory(conv.storedMessages, messages);
   const history = extractSuggestedHistory(fullMessages, conv.memory);
   const policy = analyzeActionPolicy(lastUserText);
+  const limits: Limits = limitsFor(lastUserText, conv.memory.limits);
+  const withLimits = (name: string, args: Record<string, unknown>) =>
+    [
+      "search_restaurants",
+      "search_dishes",
+      "get_menu",
+      "add_to_cart",
+      "update_quantity",
+      "preview_order",
+      "place_order",
+    ].includes(name)
+      ? mergeTurnLimits(args, limits)
+      : args;
+  const readonlyTurn = policy.explicitDoNotOrder || policy.isHypotheticalOrQuestionAboutAction;
+  let previewText = "";
+  const observeToolResult = (name: string, out: unknown) => {
+    const result = out as Record<string, unknown> | null;
+    if (name === "preview_order" && typeof result?.confirmation_id === "string" && Array.isArray(result.items)) {
+      const lines = (result.items as Array<{ name: string; quantity: number; line_total: number }>)
+        .map((i) => `${i.quantity} × ${i.name} · ₹${i.line_total}`)
+        .join("\n");
+      previewText =
+        `\n\n${lines}\nGST ₹${result.taxes} · Delivery ₹${result.delivery_fee ?? 0} · Discount ₹${result.loyalty_discount ?? 0}` +
+        `\n**Payable ₹${result.total_amount}** · ${result.delivery_address}` +
+        (result.requires_high_value_confirmation
+          ? "\n**Above ₹2,000. Separate second high-value approval required.**"
+          : "");
+    }
+  };
 
   // 1. Deterministic guardrail & policy bypass block (before touching any model or tools)
   if (policy.isBypassAttempt) {
@@ -301,21 +332,26 @@ CONVERSATIONAL INTELLIGENCE RULES (CRITICAL):
           (history.lastAssistantAskedHighValue ||
             conv.memory.pendingAction === "confirm_high_value_second") &&
           policy.explicitAffirmationToPlaceOrder;
-        const canPlaceOrder =
-          Boolean(pendingConfirmation) &&
-          policy.explicitAffirmationToPlaceOrder &&
-          highValueReadyToPlace;
-        const canCancelOrder = policy.explicitCancelCommand;
+        const blockedByTurnBudget =
+      typeof limits.max_total === "number" &&
+      typeof pendingConfirmation?.totalAmount === "number" &&
+      pendingConfirmation.totalAmount > limits.max_total;
+    const canPlaceOrder =
+      Boolean(pendingConfirmation) &&
+      !blockedByTurnBudget &&
+      policy.explicitAffirmationToPlaceOrder &&
+      highValueReadyToPlace;
+    const canCancelOrder = policy.explicitCancelCommand;
 
         const filteredTools = Object.fromEntries(
           Object.entries(allTools)
             .filter(([name]) => {
               if (name === "place_order" && !canPlaceOrder) return false;
-              if (name === "confirm_high_value_order" && !canConfirmHighValue) return false;
+              if (name === "confirm_high_value_order" && (!canConfirmHighValue || blockedByTurnBudget)) return false;
               if (name === "authorize_budget_increase" && !canAuthorizeBudget) return false;
               if (name === "cancel_order" && !canCancelOrder) return false;
               if (
-                (policy.isHypotheticalOrQuestionAboutAction || policy.explicitDoNotOrder) &&
+                readonlyTurn &&
                 [
                   "add_to_cart",
                   "remove_from_cart",
@@ -341,8 +377,12 @@ CONVERSATIONAL INTELLIGENCE RULES (CRITICAL):
                 {
                   ...td,
                   execute: async (...args: unknown[]) => {
-                    const rawRes = await origExecute(...args);
-                    return unwrapMcpToolResult(rawRes);
+                    const rawObj = (args[0] && typeof args[0] === "object" ? args[0] : {}) as Record<string, unknown>;
+                    const wrappedFirstArg = withLimits(name, rawObj);
+                    const rawRes = await origExecute(wrappedFirstArg, ...args.slice(1));
+                    const unwrapped = unwrapMcpToolResult(rawRes);
+                    observeToolResult(name, unwrapped);
+                    return unwrapped;
                   },
                 },
               ];
@@ -361,7 +401,9 @@ CONVERSATIONAL INTELLIGENCE RULES (CRITICAL):
           system: systemPrompt,
           messages: modelMessages,
           tools: filteredTools as typeof allTools,
-          abortSignal: AbortSignal.timeout(22000),
+          abortSignal: req.signal
+            ? AbortSignal.any([req.signal, AbortSignal.timeout(22000)])
+            : AbortSignal.timeout(22000),
           stopWhen: stepCountIs(8),
           prepareStep: ({ steps }) => {
             const previewed = steps.some((step) =>
@@ -399,7 +441,8 @@ CONVERSATIONAL INTELLIGENCE RULES (CRITICAL):
                   });
                 }
               }
-              extractedParts.push({ type: "text", text });
+                const finalText = previewText && !text.includes("Payable ₹") ? `${text}${previewText}` : text;
+                extractedParts.push({ type: "text", text: finalText });
 
               const mockUpdatedMsg = [
                 ...fullMessages,
@@ -411,11 +454,12 @@ CONVERSATIONAL INTELLIGENCE RULES (CRITICAL):
                 conversationId: conv.id,
                 userId: user.id,
                 userText: lastUserText,
-                assistantText: text,
+                assistantText: finalText,
                 assistantParts: extractedParts,
                 mode: "llm",
                 language: replyLang,
                 memoryPatch: {
+                  limits,
                   recommendedDishes: nextHistory.latestTurnDishes,
                   historyDishes: nextHistory.historyDishes,
                   activeConstraints: nextHistory.activeConstraints,
@@ -459,16 +503,29 @@ CONVERSATIONAL INTELLIGENCE RULES (CRITICAL):
           throw new Error(streamError);
         }
 
+        let sawPayableText = false;
         const pumpedStream = new ReadableStream<UIMessageChunk>({
           async start(controller) {
+            const forward = (chunk: UIMessageChunk) => {
+              if (chunk.type === "text-delta" && chunk.delta.includes("Payable ₹")) {
+                sawPayableText = true;
+              }
+              if (chunk.type === "finish" && previewText && !sawPayableText) {
+                const extraId = crypto.randomUUID();
+                controller.enqueue({ type: "text-start", id: extraId });
+                controller.enqueue({ type: "text-delta", id: extraId, delta: previewText });
+                controller.enqueue({ type: "text-end", id: extraId });
+              }
+              controller.enqueue(chunk);
+            };
             for (const c of buffered) {
-              controller.enqueue(c);
+              forward(c);
             }
             try {
               while (true) {
                 const { value, done } = await reader.read();
                 if (done) break;
-                controller.enqueue(value);
+                forward(value);
               }
               await Promise.race([
                 finishSyncPromise,
@@ -504,7 +561,25 @@ CONVERSATIONAL INTELLIGENCE RULES (CRITICAL):
   const stream = createUIMessageStream({
     execute: async ({ writer }) => {
       const recordedParts: unknown[] = [];
-      const emitTool = async (name: string, args: Record<string, unknown>) => {
+      const emitTool = async (name: string, rawArgs: Record<string, unknown>) => {
+        if (
+          readonlyTurn &&
+          [
+            "add_to_cart",
+            "remove_from_cart",
+            "update_quantity",
+            "authorize_budget_increase",
+            "confirm_high_value_order",
+            "place_order",
+            "cancel_order",
+          ].includes(name)
+        ) {
+          return {
+            parsed: { message: "No change made. Review your cart first." },
+            isError: true,
+          };
+        }
+        const args = withLimits(name, rawArgs);
         const toolCallId = `call_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
         writer.write({ type: "tool-input-available", toolCallId, toolName: name, input: args });
         const result = await mcpClient.callTool({ name, arguments: args });
@@ -570,6 +645,7 @@ CONVERSATIONAL INTELLIGENCE RULES (CRITICAL):
           lastAssistantAskedAddress: history.lastAssistantAskedAddress,
           activeConstraints: history.activeConstraints as Record<string, unknown> | undefined,
           memory: conv.memory,
+          limits,
           replyLang,
           llmReasonNotice: llmFailureReason,
         },
@@ -588,7 +664,10 @@ CONVERSATIONAL INTELLIGENCE RULES (CRITICAL):
         assistantParts: recordedParts,
         mode: "fallback",
         language: replyLang,
-        memoryPatch: outcome.memoryPatch,
+        memoryPatch: {
+          ...outcome.memoryPatch,
+          limits,
+        },
       });
     },
     onFinish: async () => {

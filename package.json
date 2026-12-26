@@ -18,6 +18,8 @@
     "eval:agent": "tsx scripts/run-agent-evals.ts",
     "eval:200": "tsx scripts/run-evals-200.ts",
     "smoke": "tsx scripts/smoke-check.ts",
+    "live": "tsx scripts/start-live.ts",
+    "judge:check": "node scripts/judge-check.mjs --simulate-order",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
