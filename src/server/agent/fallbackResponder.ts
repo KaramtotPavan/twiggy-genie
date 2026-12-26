@@ -148,11 +148,12 @@ export async function runGuidedFallbackTurn(
   }
 
   // A short reply to a discovery question cannot authorize a different checkout.
-  if (memory.pendingClarification === "broaden_search" &&
-      /^(?:yes|yes please|sure|ok|show other dishes)[!. ]*$/i.test(lower)) {
-    const rest = { ...input, activeConstraints: undefined };
+  const broaderRequest = /^(?:what else(?: (?:do|can|would) you (?:recommend|suggest))?|show (?:me )?other dishes|anything else|something different|other suggestions)[!?. ]*$/i.test(lower);
+  if (broaderRequest || (memory.pendingClarification === "broaden_search" &&
+      /^(?:yes|yes please|sure|ok)[!. ]*$/i.test(lower))) {
+    const rest = { ...input, activeConstraints: undefined, historyDishes: [], latestTurnDishes: [] };
     return runGuidedFallbackTurn({
-      ...rest, userText: "Show food under ₹" + user.budget,
+      ...rest, userText: "Show food under ₹" + Math.min(user.budget, input.limits?.max_total ?? user.budget),
       memory: { ...memory, pendingClarification: null, activeConstraints: {} },
     }, emitTool, pushText);
   }
@@ -284,18 +285,18 @@ export async function runGuidedFallbackTurn(
     return { ...clarify("There are no matching items in the last search. Which dish should I look for?", ["Show other dishes"]),
       memoryPatch: { pendingClarification: "broaden_search" } };
   }
-  if (latestTurnDishes.length && !requestsCartAddition(lower) &&
-      !/\\b(?:compare|remove|swap|replace|why|allerg|safe|cancel|change|quantity|make it)\\b/i.test(lower)) {
-    const ref = lower.match(/\\b(first|second|third|fourth|1st|2nd|3rd|4th)\\b(?: (?:one|option|dish))?/);
-    const idx = ref ? ["first","second","third","fourth","1st","2nd","3rd","4th"].indexOf(ref[1]) % 4 : -1;
-    if (idx >= 0) {
+  if (latestTurnDishes.length && !requestsCartAddition(lower) && !policy.explicitDoNotOrder &&
+      !/\b(?:compare|remove|swap|replace|why|allerg|safe|cancel|change|quantity|make it)\b/i.test(lower)) {
+    const ref = lower.match(/\b(first|second|third|fourth|1st|2nd|3rd|4th)\b(?: (?:one|option|dish))?/);
+    if (ref) {
+      const idx = ["first","second","third","fourth","1st","2nd","3rd","4th"].indexOf(ref[1]) % 4;
       const dish = latestTurnDishes[idx];
       if (!dish) return clarify("Which of the listed dishes did you mean?", ["Compare these"]);
       const detail = [dish.restaurant_name, "₹" + dish.price,
         dish.delivery_eta_minutes && dish.delivery_eta_minutes + " min",
         dish.spice_level != null && "spice " + dish.spice_level + "/5"].filter(Boolean).join(" · ");
-      return clarify(`**${dish.name}** — ${detail}. Would you like to add it or compare the options? Say “Add the ${ref![1]} one” to select it.`,
-        ["Add the " + ref![1] + " one", "Compare these"]);
+      return clarify(`**${dish.name}** — ${detail}. Would you like to add it or compare the options? Say “Add the ${ref[1]} one” to select it.`,
+        ["Add the " + ref[1] + " one", "Compare these"]);
     }
   }
 
