@@ -386,42 +386,37 @@ export function LiveRiderMap({
             </g>
           </g>
 
-          {/* Moving Delivery Partner Marker (Only shown once dispatched/staging away from pickup & hidden once Delivered) */}
-          {!isCancelled &&
-            !isDelivered &&
-            order.status !== "PLACED" &&
-            order.status !== "ACCEPTED" && (
+          {/* Moving Delivery Partner Marker (Shown on-route during OUT_FOR_DELIVERY only; zero pickup/dropoff overlap) */}
+          {!isCancelled && !isDelivered && isMoving && (
+            <g
+              transform={`translate(${geometry.riderPt.x}, ${geometry.riderPt.y})`}
+              filter="url(#pinShadow)"
+              className="transition-all duration-700"
+            >
+              <circle r="18" fill="#0D9488" opacity="0.25">
+                <animate attributeName="r" values="13;22;13" dur="1.5s" repeatCount="indefinite" />
+                <animate attributeName="opacity" values="0.38;0.06;0.38" dur="1.5s" repeatCount="indefinite" />
+              </circle>
+              <circle r="11.5" fill="#0F172A" stroke="#2DD4BF" strokeWidth="2.5" />
+              <circle r="3.5" fill="#2DD4BF" />
               <g
-                transform={`translate(${geometry.riderPt.x}, ${geometry.riderPt.y})`}
-                filter="url(#pinShadow)"
-                className="transition-all duration-700"
+                transform={`translate(${localRouteT < 0.25 ? 46 : localRouteT > 0.72 ? -46 : 0}, ${
+                  localRouteT > 0.72
+                    ? geometry.destLabelAbove
+                      ? 24
+                      : -24
+                    : geometry.riderLabelAbove
+                      ? -22
+                      : 22
+                })`}
               >
-                {isMoving && (
-                  <circle r="18" fill="#0D9488" opacity="0.25">
-                    <animate attributeName="r" values="13;22;13" dur="1.5s" repeatCount="indefinite" />
-                    <animate attributeName="opacity" values="0.38;0.06;0.38" dur="1.5s" repeatCount="indefinite" />
-                  </circle>
-                )}
-                <circle r="11.5" fill="#0F172A" stroke="#2DD4BF" strokeWidth="2.5" />
-                <circle r="3.5" fill="#2DD4BF" />
-                <g
-                  transform={`translate(${localRouteT < 0.22 ? 46 : localRouteT > 0.78 ? -46 : 0}, ${
-                    localRouteT < 0.25
-                      ? geometry.originLabelAbove
-                        ? 24
-                        : -24
-                      : geometry.riderLabelAbove
-                        ? -22
-                        : 22
-                  })`}
-                >
-                  <rect x="-42" y="-8" width="84" height="16" rx="8" fill="#0F172A" stroke="#2DD4BF" strokeWidth="1" />
-                  <text x="0" y="2.8" textAnchor="middle" fontSize="7.3" fill="#5EEAD4" fontWeight="800">
-                    {isMoving ? `${firstName} · ${geometry.speedKmh} km/h` : `${firstName} · En Route`}
-                  </text>
-                </g>
+                <rect x="-42" y="-8" width="84" height="16" rx="8" fill="#0F172A" stroke="#2DD4BF" strokeWidth="1" />
+                <text x="0" y="2.8" textAnchor="middle" fontSize="7.3" fill="#5EEAD4" fontWeight="800">
+                  {firstName} · {geometry.speedKmh} km/h
+                </text>
               </g>
-            )}
+            </g>
+          )}
         </svg>
 
         {/* Top-Left Floating Map Telemetry HUD */}
