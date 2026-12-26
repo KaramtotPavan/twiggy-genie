@@ -605,7 +605,7 @@ CONVERSATIONAL INTELLIGENCE RULES (CRITICAL):
   const stream = createUIMessageStream({
     execute: async ({ writer }) => {
       const recordedParts: unknown[] = [];
-      const emitTool = async (name: string, rawArgs: Record<string, unknown>) => {
+      const emitTool = async (name: string, rawArgs: Record<string, unknown>, skipDishes?: ReadonlySet<string>) => {
         if (
           denyTool(name, rawArgs) || readonlyTurn &&
           [
@@ -643,6 +643,14 @@ CONVERSATIONAL INTELLIGENCE RULES (CRITICAL):
           // keep text
         }
         parsed = chatResult(name, parsed);
+        // Filter before streaming so cards, numbered references and stored chat agree.
+        if (name === "search_restaurants" && skipDishes?.size && !result.isError) {
+          const resultSet = parsed as { exact_matches: Array<{ matching_dishes: { dish_id: string }[] }> };
+          const fresh = resultSet.exact_matches.map(r => ({
+            ...r, matching_dishes: r.matching_dishes.filter(d => !skipDishes.has(d.dish_id)),
+          })).filter(r => r.matching_dishes.length);
+          parsed = { ...resultSet, exact_matches: fresh, exact_matches_count: fresh.length };
+        }
         if (!result.isError) observeToolResult(name, parsed);
         writer.write({ type: "tool-output-available", toolCallId, output: parsed });
         recordedParts.push({

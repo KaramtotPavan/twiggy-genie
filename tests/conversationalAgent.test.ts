@@ -237,7 +237,8 @@ describe("Conversational Genie Agent, Memory, Failover & 20-Scenario Suite", () 
     expect(detail.text).toMatch(/min.*spice/);
     const more = await sendTurn("What else do you recommend?", { conversationId });
     expect(more.tools.map(t => t.toolName)).toEqual(["search_restaurants"]);
-    expect(more.tools[0].input).toMatchObject({ max_total: 300 });
+    expect(more.tools[0].input).toMatchObject({ max_total: 300, spice_level: "hot" });
+    expect(more.text).not.toMatch(/rasmalai/i);
     const none = await sendTurn("Suggest best biryani budget friendly under ₹10", { conversationId });
     expect(none.text).toMatch(/couldn't find/i);
     expect(none.text).not.toMatch(/rasmalai|chole bhature/i);

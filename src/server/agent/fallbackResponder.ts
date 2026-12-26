@@ -65,7 +65,8 @@ export interface FallbackTurnResult {
 
 type ToolCallEmitter = (
   name: string,
-  input: Record<string, unknown>
+  input: Record<string, unknown>,
+  skipDishes?: ReadonlySet<string>
 ) => Promise<{ parsed: Record<string, unknown>; isError: boolean }>;
 
 function extractOrdinalPairForComparison(
@@ -151,11 +152,16 @@ export async function runGuidedFallbackTurn(
   const broaderRequest = /^(?:what else(?: (?:do|can|would) you (?:recommend|suggest))?|show (?:me )?other dishes|anything else|something different|other suggestions)[!?. ]*$/i.test(lower);
   if (broaderRequest || (memory.pendingClarification === "broaden_search" &&
       /^(?:yes|yes please|sure|ok)[!. ]*$/i.test(lower))) {
-    const rest = { ...input, activeConstraints: undefined, historyDishes: [], latestTurnDishes: [] };
+    // Keep search filters across "what else?". Only relax a failed dish search
+    // after the user accepts the offer to broaden it.
+    const filters = memory.pendingClarification === "broaden_search" ? {} :
+      { ...input.activeConstraints, ...memory.activeConstraints };
+    const rest = { ...input, activeConstraints: filters, historyDishes: [], latestTurnDishes: [] };
+    const seen = new Set(memory.recommendedDishes.map(d => d.dish_id));
     return runGuidedFallbackTurn({
       ...rest, userText: "Show food under ₹" + Math.min(user.budget, input.limits?.max_total ?? user.budget),
-      memory: { ...memory, pendingClarification: null, activeConstraints: {} },
-    }, emitTool, pushText);
+      memory: { ...memory, pendingClarification: null, activeConstraints: filters },
+    }, (name, args) => emitTool(name, args, seen), pushText);
   }
 
   if (policy.explicitAffirmationToPlaceOrder && !input.pendingConfId && input.hasCartItems &&
