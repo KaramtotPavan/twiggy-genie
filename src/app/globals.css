@@ -122,3 +122,64 @@ html.dark .border-rose-300 {
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+/* Cartographic Route Map light & dark themes */
+.twiggy-map-canvas {
+  background-color: #f1f5f9;
+}
+.twiggy-map-base {
+  fill: #f1f5f9;
+}
+.twiggy-map-block {
+  fill: #e2e8f0;
+  opacity: 0.7;
+}
+.twiggy-map-park {
+  fill: #d1fae5;
+  opacity: 0.65;
+}
+.twiggy-map-water {
+  fill: #dbeafe;
+  opacity: 0.75;
+}
+.twiggy-map-road-minor {
+  stroke: #ffffff;
+  opacity: 0.85;
+}
+.twiggy-map-road-major {
+  stroke: #ffffff;
+  opacity: 0.96;
+}
+.twiggy-map-district-text {
+  fill: #64748b;
+}
+
+html.dark .twiggy-map-canvas {
+  background-color: #0b1326 !important;
+}
+html.dark .twiggy-map-base {
+  fill: #0b1326 !important;
+}
+html.dark .twiggy-map-block {
+  fill: #16203a !important;
+  opacity: 0.95 !important;
+}
+html.dark .twiggy-map-park {
+  fill: #0f2e2b !important;
+  opacity: 0.9 !important;
+}
+html.dark .twiggy-map-water {
+  fill: #112244 !important;
+  opacity: 0.9 !important;
+}
+html.dark .twiggy-map-road-minor {
+  stroke: #223055 !important;
+  opacity: 0.9 !important;
+}
+html.dark .twiggy-map-road-major {
+  stroke: #314373 !important;
+  opacity: 1 !important;
+}
+html.dark .twiggy-map-district-text {
+  fill: #94a3b8 !important;
+}

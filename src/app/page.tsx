@@ -246,6 +246,8 @@ export default function HomePage() {
 
   // Navigation & UI states
   const [activeTab, setActiveTab] = useState<ActiveTab>("delivery");
+  const [selectedTrackOrderId, setSelectedTrackOrderId] = useState<string | null>(null);
+  const [dismissedLiveStripOrderId, setDismissedLiveStripOrderId] = useState<string | null>(null);
   const [chatInput, setChatInput] = useState("");
   const [previewInfo, setPreviewInfo] = useState<{
     confirmation_id: string;
@@ -741,6 +743,23 @@ export default function HomePage() {
     return copy;
   }, [restaurants, restSort]);
 
+  const activeInFlightOrder = useMemo(
+    () =>
+      orders.find(
+        (o) => o.status !== "DELIVERED" && o.status !== "CANCELLED"
+      ) ?? null,
+    [orders]
+  );
+
+  const spotlightOrder = useMemo(
+    () =>
+      orders.find((o) => o.order_id === selectedTrackOrderId) ??
+      activeInFlightOrder ??
+      orders[0] ??
+      null,
+    [orders, selectedTrackOrderId, activeInFlightOrder]
+  );
+
   // SSE subscription (G3)
   useEffect(() => {
     if (!token) return;
@@ -1045,6 +1064,8 @@ export default function HomePage() {
     setUser(null);
     setCart(null);
     setOrders([]);
+    setSelectedTrackOrderId(null);
+    setDismissedLiveStripOrderId(null);
     setSupportTickets([]);
     activeConversationIdRef.current = null;
     setActiveConversationId(null);
@@ -2412,9 +2433,11 @@ export default function HomePage() {
       });
       setPreviewInfo(null);
       setHighValueStage("IDLE");
+      setSelectedTrackOrderId(null);
+      setDismissedLiveStripOrderId(null);
       setActiveTab("orders");
       await refreshAllState();
-      setUiNotice("Order placed! Simulated 50 km/h delivery route tracker is active.");
+      setUiNotice("Order placed! Track your live 50 km/h delivery in the Orders & Track section.");
     } catch (err) {
       setUiNotice(err instanceof Error ? err.message : "Place order blocked");
     }
@@ -3445,48 +3468,79 @@ export default function HomePage() {
         )}
 
         <div className="grid gap-5 lg:grid-cols-12">
-          {/* LEFT MAIN COLUMN: 5 Problem-Statement Services */}
+          {/* LEFT MAIN COLUMN: 4 Dedicated Service Sections */}
           <section className="flex min-w-0 flex-col gap-4 lg:col-span-8">
-            {orders.length > 0 && activeTab !== "orders" && (
-              <div className="space-y-2">
-                <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-slate-500">
-                  <span>Active Order Tracking</span>
-                  {orders[0].delivery_otp && orders[0].status !== "DELIVERED" && orders[0].status !== "CANCELLED" && (
-                    <span className="text-indigo-700">
-                      Doorstep OTP: {orders[0].delivery_otp}
+            {/* Compact Non-Intrusive Live Dispatch Strip (Only shown for active in-transit orders outside Orders tab) */}
+            {activeInFlightOrder &&
+              activeTab !== "orders" &&
+              dismissedLiveStripOrderId !== activeInFlightOrder.order_id && (
+                <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-indigo-200 bg-gradient-to-r from-indigo-600 to-teal-600 px-3.5 py-2.5 text-xs text-white shadow-sm">
+                  <div className="flex min-w-0 flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider">
+                      <span className="h-2 w-2 animate-pulse rounded-full bg-teal-300" />
+                      {activeInFlightOrder.status.replace(/_/g, " ")}
                     </span>
-                  )}
+                    <span className="truncate font-bold">
+                      {activeInFlightOrder.restaurant_name}
+                    </span>
+                    <span className="text-indigo-100">
+                      · Est.{" "}
+                      {activeInFlightOrder.delivery_partner?.eta_remaining_min ??
+                        activeInFlightOrder.delivery_eta_minutes}{" "}
+                      mins
+                    </span>
+                    {activeInFlightOrder.delivery_otp && (
+                      <span className="rounded-full bg-white/20 px-2 py-0.5 font-mono text-[10px] font-bold">
+                        PIN {activeInFlightOrder.delivery_otp}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedTrackOrderId(activeInFlightOrder.order_id);
+                        setActiveTab("orders");
+                      }}
+                      className="inline-flex items-center gap-1 rounded-xl bg-white px-3 py-1.5 text-[11px] font-extrabold text-indigo-700 shadow-sm hover:bg-indigo-50"
+                    >
+                      Track Live Order
+                      <ArrowRight className="h-3 w-3" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setDismissedLiveStripOrderId(activeInFlightOrder.order_id)
+                      }
+                      aria-label="Dismiss active order strip"
+                      className="rounded-lg p-1 text-indigo-100 hover:bg-white/15 hover:text-white"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 </div>
-                <OrderTracker
-                  order={orders[0]}
-                  onCancel={handleCancelOrder}
-                  onOpenSupport={(oid) => {
-                    setSupportOrderId(oid);
-                    setActiveTab("support");
-                  }}
-                  cancelling={cancellingId === orders[0].order_id}
-                  liveRoutePct={liveRiderProgress[orders[0].order_id]}
-                  liveConnected={sseConnected}
-                />
-              </div>
-            )}
+              )}
 
             {/* 4-Tab Service Navigation (Clean Consumer Interface) */}
             <nav className="grid grid-cols-2 gap-2 rounded-2xl border border-indigo-100 bg-white p-1.5 text-xs shadow-sm sm:grid-cols-4">
               {[
-                { id: "delivery" as const, label: "Food Delivery", Icon: Store },
-                { id: "chat" as const, label: "Genie AI", Icon: Sparkles },
+                { id: "delivery" as const, label: "Food Delivery", Icon: Store, hasLiveDot: false },
+                { id: "chat" as const, label: "Genie AI", Icon: Sparkles, hasLiveDot: false },
                 {
                   id: "orders" as const,
-                  label: `Orders (${orders.length})`,
+                  label: activeInFlightOrder
+                    ? `Track Order (${orders.length})`
+                    : `Orders (${orders.length})`,
                   Icon: History,
+                  hasLiveDot: Boolean(activeInFlightOrder),
                 },
                 {
                   id: "support" as const,
                   label: `Support (${supportTickets.length})`,
                   Icon: Headphones,
+                  hasLiveDot: false,
                 },
-              ].map(({ id, label, Icon }) => {
+              ].map(({ id, label, Icon, hasLiveDot }) => {
                 const active = activeTab === id;
                 return (
                   <button
@@ -3501,6 +3555,13 @@ export default function HomePage() {
                   >
                     <Icon className="h-3.5 w-3.5 shrink-0" />
                     <span className="truncate">{label}</span>
+                    {hasLiveDot && (
+                      <span
+                        className={`h-2 w-2 shrink-0 animate-pulse rounded-full ${
+                          active ? "bg-teal-300" : "bg-teal-500"
+                        }`}
+                      />
+                    )}
                   </button>
                 );
               })}
@@ -4743,62 +4804,260 @@ export default function HomePage() {
               </div>
             )}
 
-            {/* ==================== TAB 3: ORDERS & LIVE RIDER TRACKER ==================== */}
+            {/* ==================== TAB 3: DEDICATED ORDERS & LIVE TRACKING SECTION ==================== */}
             {activeTab === "orders" && (
-              <div className="space-y-3 rounded-2xl border border-indigo-100 bg-white p-4 text-xs shadow-sm">
-                <div className="text-sm font-extrabold text-slate-900">
-                  All Orders &amp; Live Delivery Partner Locations ({orders.length})
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-indigo-100 bg-white px-4 py-3 text-xs shadow-sm">
+                  <div>
+                    <h2 className="text-sm font-extrabold text-slate-900">
+                      Live Order Tracking &amp; Order History
+                    </h2>
+                    <p className="text-[11px] text-slate-500">
+                      {activeInFlightOrder
+                        ? `1 active delivery in transit · ${orders.length} total order${orders.length === 1 ? "" : "s"}`
+                        : `${orders.length} completed or past order${orders.length === 1 ? "" : "s"}`}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold ${
+                        sseConnected
+                          ? "bg-teal-50 text-teal-700"
+                          : "bg-rose-50 text-rose-700"
+                      }`}
+                    >
+                      <span
+                        className={`h-2 w-2 rounded-full ${
+                          sseConnected ? "bg-teal-500 animate-pulse" : "bg-rose-500"
+                        }`}
+                      />
+                      {sseConnected ? "Real-Time Sync" : "Reconnecting"}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("delivery")}
+                      className="inline-flex items-center gap-1 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-[11px] font-bold text-indigo-700 hover:bg-indigo-100"
+                    >
+                      <Store className="h-3.5 w-3.5" />
+                      Browse Food
+                    </button>
+                  </div>
                 </div>
-                {orders.length === 0 ? (
-                  <div className="rounded-xl border border-dashed border-slate-300 py-10 text-center text-slate-500">
-                    No orders placed yet. Sign in as <code>aarav@twiggy.in</code> /{" "}
-                    <code>twiggy123</code> or place an order from Food Delivery /
-                    Genie AI!
+
+                {!spotlightOrder ? (
+                  <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center text-xs text-slate-500 shadow-sm">
+                    No orders placed yet. Explore restaurants in{" "}
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("delivery")}
+                      className="font-bold text-indigo-600 hover:underline"
+                    >
+                      Food Delivery
+                    </button>{" "}
+                    or ask{" "}
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("chat")}
+                      className="font-bold text-teal-600 hover:underline"
+                    >
+                      Genie AI
+                    </button>{" "}
+                    to place a safe order!
                   </div>
                 ) : (
-                  <div className="max-h-[65vh] space-y-4 overflow-y-auto pr-1">
-                    {orders.map((ord) => (
-                      <div key={ord.order_id} className="space-y-1.5">
-                        <OrderTracker
-                          order={ord}
-                          onCancel={handleCancelOrder}
-                          onOpenSupport={(oid) => {
-                            setSupportOrderId(oid);
-                            setActiveTab("support");
-                          }}
-                          cancelling={cancellingId === ord.order_id}
-                          liveRoutePct={liveRiderProgress[ord.order_id]}
-                        />
-                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-100 bg-[#F5F7FF] px-3.5 py-2.5 text-[11px] text-slate-700">
-                          <div>
-                            <div>
-                              <strong>Items:</strong>{" "}
-                              {ord.items
-                                .map(
-                                  (i) =>
-                                    `${i.quantity}× ${i.dish_name} (by ${i.added_by})`
-                                )
-                                .join(", ")}
+                  <div className="space-y-4">
+                    {/* Full Dedicated Spotlight Tracker */}
+                    <OrderTracker
+                      order={spotlightOrder}
+                      onCancel={handleCancelOrder}
+                      onOpenSupport={(oid) => {
+                        setSupportOrderId(oid);
+                        setActiveTab("support");
+                      }}
+                      onReorder={(ord) => void handleReorder(ord)}
+                      cancelling={cancellingId === spotlightOrder.order_id}
+                      liveRoutePct={liveRiderProgress[spotlightOrder.order_id]}
+                      liveConnected={sseConnected}
+                    />
+
+                    {/* Detailed Tax Receipt & Delivery Metadata */}
+                    <div className="rounded-2xl border border-indigo-100 bg-white p-4 text-xs shadow-sm">
+                      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-indigo-50 pb-2.5">
+                        <div className="flex items-center gap-2 font-extrabold text-slate-900">
+                          <Receipt className="h-4 w-4 text-indigo-600" />
+                          <span>Order Receipt &amp; Items · #{spotlightOrder.order_id.slice(-8)}</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => void handleReorder(spotlightOrder)}
+                          className="inline-flex items-center gap-1 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-[11px] font-bold text-indigo-700 hover:bg-indigo-100"
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" />
+                          Reorder Items
+                        </button>
+                      </div>
+
+                      <div className="grid gap-4 md:grid-cols-2">
+                        <div className="space-y-2">
+                          {spotlightOrder.items.map((item) => (
+                            <div
+                              key={`${spotlightOrder.order_id}-${item.dish_id}-${item.added_by}`}
+                              className="flex items-center justify-between gap-2.5 rounded-xl border border-indigo-50 bg-[#FAFBFD] px-3 py-2"
+                            >
+                              <div className="flex min-w-0 items-center gap-2.5">
+                                {item.image_url && (
+                                  <img
+                                    src={item.image_url}
+                                    alt={item.dish_name}
+                                    className="h-9 w-11 shrink-0 rounded-lg object-cover"
+                                  />
+                                )}
+                                <div className="min-w-0">
+                                  <div className="truncate font-bold text-slate-900">
+                                    {item.quantity}× {item.dish_name}
+                                  </div>
+                                  <div className="text-[11px] text-slate-500">
+                                    Added by {item.added_by} · ₹{item.unit_price} each
+                                  </div>
+                                </div>
+                              </div>
+                              <span className="shrink-0 whitespace-nowrap font-bold text-slate-900">
+                                ₹{item.unit_price * item.quantity}
+                              </span>
                             </div>
-                            <div className="mt-1 font-bold text-slate-900">
-                              Subtotal ₹{ord.subtotal} + Delivery ₹{ord.delivery_fee} +
-                              CGST ₹{ord.cgst} + SGST ₹{ord.sgst} = ₹{ord.total_amount}
+                          ))}
+                        </div>
+
+                        <div className="flex flex-col justify-between rounded-xl border border-indigo-100 bg-[#F5F7FF] p-3.5">
+                          <div className="space-y-1.5 text-[11px] text-slate-600">
+                            <div className="flex justify-between">
+                              <span>Item Subtotal</span>
+                              <span className="font-semibold text-slate-900">₹{spotlightOrder.subtotal}</span>
                             </div>
-                            <div className="mt-0.5 text-[11px] text-slate-600">
-                              <strong>Delivered To:</strong> {ord.delivery_address}
+                            <div className="flex justify-between">
+                              <span>Delivery Partner Fee</span>
+                              <span className="font-semibold text-slate-900">
+                                {spotlightOrder.delivery_fee === 0 ? "FREE" : `₹${spotlightOrder.delivery_fee}`}
+                              </span>
+                            </div>
+                            <div className="flex justify-between">
+                              <span>CGST (2.5%) + SGST (2.5%)</span>
+                              <span className="font-semibold text-slate-900">
+                                ₹{spotlightOrder.cgst} + ₹{spotlightOrder.sgst}
+                              </span>
+                            </div>
+                            {(spotlightOrder.loyalty_discount ?? 0) > 0 && (
+                              <div className="flex justify-between text-teal-700">
+                                <span>Loyalty Discount</span>
+                                <span className="font-bold">-₹{spotlightOrder.loyalty_discount}</span>
+                              </div>
+                            )}
+                            <div className="flex justify-between border-t border-indigo-200 pt-2 text-xs font-extrabold text-slate-900">
+                              <span>Total Paid</span>
+                              <span>₹{spotlightOrder.total_amount}</span>
                             </div>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => void handleReorder(ord)}
-                            className="inline-flex items-center gap-1 rounded-xl border border-indigo-300 bg-white px-3 py-1.5 font-bold text-indigo-700 shadow-sm hover:bg-indigo-50"
-                          >
-                            <RotateCcw className="h-3.5 w-3.5" />
-                            Reorder
-                          </button>
+
+                          <div className="mt-3 border-t border-indigo-100 pt-2.5 text-[11px] text-slate-600">
+                            <div className="flex items-start gap-1.5">
+                              <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-teal-600" />
+                              <span>
+                                <strong className="text-slate-900">Dropoff:</strong>{" "}
+                                {spotlightOrder.delivery_address}
+                              </span>
+                            </div>
+                            {spotlightOrder.delivery_instructions && (
+                              <div className="mt-1 text-indigo-700">
+                                <strong>Note:</strong> {spotlightOrder.delivery_instructions}
+                              </div>
+                            )}
+                          </div>
                         </div>
                       </div>
-                    ))}
+                    </div>
+
+                    {/* All Orders Switcher */}
+                    {orders.length > 1 && (
+                      <div className="rounded-2xl border border-indigo-100 bg-white p-4 text-xs shadow-sm">
+                        <div className="mb-3 flex items-center justify-between">
+                          <h3 className="font-extrabold text-slate-900">
+                            All Orders ({orders.length})
+                          </h3>
+                          <span className="text-[11px] text-slate-500">
+                            Select any order to inspect its route map &amp; receipt
+                          </span>
+                        </div>
+                        <div className="grid gap-2.5 sm:grid-cols-2">
+                          {orders.map((ord) => {
+                            const selected = ord.order_id === spotlightOrder.order_id;
+                            const activeOrderFlag =
+                              ord.status !== "DELIVERED" && ord.status !== "CANCELLED";
+                            return (
+                              <div
+                                key={ord.order_id}
+                                role="button"
+                                tabIndex={0}
+                                onClick={() => setSelectedTrackOrderId(ord.order_id)}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter" || e.key === " ") {
+                                    e.preventDefault();
+                                    setSelectedTrackOrderId(ord.order_id);
+                                  }
+                                }}
+                                className={`flex cursor-pointer items-center justify-between gap-3 rounded-xl border p-3 transition ${
+                                  selected
+                                    ? "border-indigo-500 bg-indigo-50/70 ring-2 ring-indigo-200"
+                                    : "border-slate-200 bg-[#FAFBFD] hover:border-indigo-300"
+                                }`}
+                              >
+                                <div className="flex min-w-0 items-center gap-2.5">
+                                  {ord.items[0]?.image_url && (
+                                    <img
+                                      src={ord.items[0].image_url}
+                                      alt={ord.items[0].dish_name}
+                                      className="h-11 w-12 shrink-0 rounded-lg object-cover"
+                                    />
+                                  )}
+                                  <div className="min-w-0">
+                                    <div className="flex items-center gap-1.5">
+                                      <span className="truncate font-extrabold text-slate-900">
+                                        {ord.restaurant_name}
+                                      </span>
+                                      {activeOrderFlag && (
+                                        <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-teal-500" />
+                                      )}
+                                    </div>
+                                    <div className="mt-0.5 truncate text-[11px] text-slate-500">
+                                      {ord.items.map((i) => `${i.quantity}× ${i.dish_name}`).join(", ")}
+                                    </div>
+                                    <div className="mt-1 flex items-center gap-2 text-[10px]">
+                                      <span className="font-mono font-bold text-indigo-700">
+                                        {ord.status.replace(/_/g, " ")}
+                                      </span>
+                                      <span className="font-bold text-slate-900">
+                                        · ₹{ord.total_amount}
+                                      </span>
+                                    </div>
+                                  </div>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    void handleReorder(ord);
+                                  }}
+                                  title="Reorder"
+                                  className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-indigo-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-indigo-700 hover:bg-indigo-50"
+                                >
+                                  <RotateCcw className="h-3 w-3" />
+                                  Reorder
+                                </button>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>

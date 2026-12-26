@@ -1,7 +1,17 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Compass, Gauge, LocateFixed, ZoomIn, ZoomOut } from "lucide-react";
+import {
+  CheckCircle2,
+  Compass,
+  Gauge,
+  LocateFixed,
+  MapPin,
+  Navigation,
+  Store,
+  ZoomIn,
+  ZoomOut,
+} from "lucide-react";
 import type { OrderData } from "./types";
 
 function lerp(a: number, b: number, t: number): number {
@@ -37,7 +47,7 @@ export function LiveRiderMap({
   const [zoom, setZoom] = useState<number>(1);
   const [localRouteT, setLocalRouteT] = useState<number>(() => {
     if (order.status === "DELIVERED") return 1;
-    if (order.status === "OUT_FOR_DELIVERY") return 0.52;
+    if (order.status === "OUT_FOR_DELIVERY") return 0.54;
     if (order.status === "PREPARING") return 0.14;
     if (order.status === "ACCEPTED") return 0.06;
     return 0;
@@ -62,7 +72,6 @@ export function LiveRiderMap({
       return;
     }
 
-    // OUT_FOR_DELIVERY: smoothly advance toward 0.96 based on distance/speed (50 km/h)
     if (typeof sseRoutePct === "number" && sseRoutePct > 0) {
       setLocalRouteT((prev) => Math.max(prev, Math.min(0.96, sseRoutePct / 100)));
     } else {
@@ -88,35 +97,35 @@ export function LiveRiderMap({
     const dLat = uLat - rLat;
     const dLng = uLng - rLng;
 
-    // Ensure clear visual separation regardless of small raw degree delta
+    // Preserve geographic orientation while guaranteeing visual spacing
     const rawAngle = Math.atan2(-dLat, dLng);
     const dist = Math.hypot(dLng, dLat);
     const angle = dist > 0.0001 ? rawAngle : -Math.PI / 5;
 
-    const cx = 240;
-    const cy = 112;
-    const radius = 126;
+    const cx = 280;
+    const cy = 122;
+    const rx = 152;
+    const ry = 54;
 
     const p0 = {
-      x: Math.max(82, Math.min(398, cx - Math.cos(angle) * (radius * 0.85))),
-      y: Math.max(58, Math.min(158, cy - Math.sin(angle) * (radius * 0.38))),
+      x: Math.max(96, Math.min(464, cx - Math.cos(angle) * rx)),
+      y: Math.max(66, Math.min(176, cy - Math.sin(angle) * ry)),
     };
     const p3 = {
-      x: Math.max(82, Math.min(398, cx + Math.cos(angle) * (radius * 0.85))),
-      y: Math.max(58, Math.min(158, cy + Math.sin(angle) * (radius * 0.38))),
+      x: Math.max(96, Math.min(464, cx + Math.cos(angle) * rx)),
+      y: Math.max(66, Math.min(176, cy + Math.sin(angle) * ry)),
     };
 
-    // Orthogonal curve offset so road bends realistically through city streets
     const nx = -Math.sin(angle);
     const ny = Math.cos(angle);
-    const bend = 26;
+    const bend = 30;
     const p1 = {
-      x: lerp(p0.x, p3.x, 0.32) + nx * bend,
-      y: lerp(p0.y, p3.y, 0.32) + ny * bend,
+      x: lerp(p0.x, p3.x, 0.34) + nx * bend,
+      y: lerp(p0.y, p3.y, 0.34) + ny * bend,
     };
     const p2 = {
-      x: lerp(p0.x, p3.x, 0.68) - nx * (bend * 0.7),
-      y: lerp(p0.y, p3.y, 0.68) - ny * (bend * 0.7),
+      x: lerp(p0.x, p3.x, 0.68) - nx * (bend * 0.72),
+      y: lerp(p0.y, p3.y, 0.68) - ny * (bend * 0.72),
     };
 
     const riderPt = cubicPoint(p0, p1, p2, p3, localRouteT);
@@ -127,23 +136,27 @@ export function LiveRiderMap({
         ? 0
         : Number((partner.total_distance_km * (1 - localRouteT)).toFixed(2));
     const speedKmh =
-      order.status === "DELIVERED" || order.status === "CANCELLED" || order.status === "PLACED"
-        ? 0
-        : partner.speed_kmh || 50;
+      order.status === "OUT_FOR_DELIVERY" ? partner.speed_kmh || 50 : 0;
     const liveEtaMin =
       order.status === "DELIVERED" || order.status === "CANCELLED"
         ? 0
-        : Math.max(1, Math.ceil((remainingKm / (partner.speed_kmh || 50)) * 60));
+        : order.status === "OUT_FOR_DELIVERY"
+          ? Math.max(1, Math.ceil((remainingKm / (partner.speed_kmh || 50)) * 60))
+          : partner.eta_remaining_min || order.delivery_eta_minutes;
 
-    // Build traveled path polyline points for gradient stroke
-    const samples = 24;
+    const samples = 28;
     const traveledPts: string[] = [];
     const maxSample = Math.max(1, Math.round(localRouteT * samples));
     for (let i = 0; i <= maxSample; i++) {
-      const pt = cubicPoint(p0, p1, p2, p3, (i / samples));
+      const pt = cubicPoint(p0, p1, p2, p3, i / samples);
       traveledPts.push(`${pt.x.toFixed(1)},${pt.y.toFixed(1)}`);
     }
     traveledPts.push(`${riderPt.x.toFixed(1)},${riderPt.y.toFixed(1)}`);
+
+    // Dynamic smart label placement to prevent pin/badge overlap
+    const riderLabelAbove = riderPt.y > 76;
+    const originLabelAbove = p0.y > p3.y && p0.y > 90;
+    const destLabelAbove = p3.y < p0.y && p3.y > 88;
 
     return {
       p0,
@@ -161,248 +174,337 @@ export function LiveRiderMap({
       rLng,
       uLat,
       uLng,
+      riderLabelAbove,
+      originLabelAbove,
+      destLabelAbove,
     };
-  }, [partner, localRouteT, order.status]);
+  }, [partner, localRouteT, order.status, order.delivery_eta_minutes]);
 
   const pathD = `M ${geometry.p0.x} ${geometry.p0.y} C ${geometry.p1.x} ${geometry.p1.y}, ${geometry.p2.x} ${geometry.p2.y}, ${geometry.p3.x} ${geometry.p3.y}`;
+  const isDelivered = order.status === "DELIVERED";
+  const isCancelled = order.status === "CANCELLED";
+  const isMoving = order.status === "OUT_FOR_DELIVERY";
+  const firstName = partner.partner_name.split(" ")[0];
+
+  const hudStatus = useMemo(() => {
+    if (isDelivered) {
+      return {
+        badge: "Delivered",
+        badgeTone: "bg-teal-600 text-white",
+        detail: `${partner.total_distance_km} km route completed`,
+      };
+    }
+    if (isCancelled) {
+      return {
+        badge: "Cancelled",
+        badgeTone: "bg-rose-600 text-white",
+        detail: "Order cancelled",
+      };
+    }
+    if (isMoving) {
+      return {
+        badge: `${geometry.speedKmh} km/h Live`,
+        badgeTone: "bg-indigo-600 text-white",
+        detail: `${geometry.remainingKm} km away · ~${geometry.liveEtaMin}m arrival`,
+      };
+    }
+    if (order.status === "PREPARING") {
+      return {
+        badge: "Preparing",
+        badgeTone: "bg-indigo-600 text-white",
+        detail: `Rider waiting at kitchen · ~${geometry.liveEtaMin}m total ETA`,
+      };
+    }
+    if (order.status === "ACCEPTED") {
+      return {
+        badge: "Accepted",
+        badgeTone: "bg-indigo-600 text-white",
+        detail: `${partner.total_distance_km} km route · ~${geometry.liveEtaMin}m total ETA`,
+      };
+    }
+    return {
+      badge: "Order Sent",
+      badgeTone: "bg-slate-700 text-white",
+      detail: `Confirming with kitchen · ~${geometry.liveEtaMin}m ETA`,
+    };
+  }, [
+    isDelivered,
+    isCancelled,
+    isMoving,
+    order.status,
+    geometry.speedKmh,
+    geometry.remainingKm,
+    geometry.liveEtaMin,
+    partner.total_distance_km,
+  ]);
+
+  const restaurantLabelShort =
+    order.restaurant_name.length > 20
+      ? `${order.restaurant_name.slice(0, 18)}…`
+      : order.restaurant_name;
 
   return (
-    <div className="mt-3 overflow-hidden rounded-2xl border border-indigo-200 bg-[#F8FAFF] shadow-inner">
-      {/* Top Map Controls & Speed HUD */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-indigo-100 bg-white px-3 py-2 text-[11px]">
-        <div className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-1 rounded-full bg-indigo-600 px-2.5 py-0.5 font-bold text-white">
-            <Gauge className="h-3 w-3" />
-            {geometry.speedKmh > 0 ? `${geometry.speedKmh} km/h LIVE` : `${partner.speed_kmh} km/h READY`}
-          </span>
-          <span className="font-semibold text-slate-700">
-            {order.status === "DELIVERED"
-              ? "Delivered at doorstep"
-              : `${geometry.remainingKm} km / ${partner.total_distance_km} km · ~${geometry.liveEtaMin}m ride`}
-          </span>
-        </div>
-
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
-            onClick={() => setZoom((z) => Math.max(0.9, Number((z - 0.15).toFixed(2))))}
-            title="Zoom out map"
-            className="rounded-lg border border-indigo-200 bg-indigo-50 p-1 text-indigo-700 hover:bg-indigo-100"
-          >
-            <ZoomOut className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setZoom(1)}
-            title="Recenter route"
-            className="rounded-lg border border-indigo-200 bg-indigo-50 p-1 text-indigo-700 hover:bg-indigo-100"
-          >
-            <LocateFixed className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setZoom((z) => Math.min(1.45, Number((z + 0.15).toFixed(2))))}
-            title="Zoom in map"
-            className="rounded-lg border border-indigo-200 bg-indigo-50 p-1 text-indigo-700 hover:bg-indigo-100"
-          >
-            <ZoomIn className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      </div>
-
-      {/* Interactive SVG City Map */}
-      <div className="relative h-52 w-full overflow-hidden bg-[#EEF2FF]">
+    <div className="overflow-hidden rounded-2xl border border-indigo-200/80 bg-white shadow-sm">
+      {/* Interactive Vector City Route Map */}
+      <div className="twiggy-map-canvas relative h-56 w-full overflow-hidden sm:h-64">
         <svg
-          viewBox="0 0 480 220"
+          viewBox="0 0 560 240"
+          preserveAspectRatio="xMidYMid slice"
           className="h-full w-full transition-transform duration-300"
           style={{ transform: `scale(${zoom})`, transformOrigin: "50% 50%" }}
           role="img"
-          aria-label={`Live delivery route map from ${order.restaurant_name} to ${order.delivery_address} at 50 km/h`}
+          aria-label={`Delivery route map from ${order.restaurant_name} to ${order.delivery_address}`}
         >
           <defs>
-            <linearGradient id="routeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+            <linearGradient id="routeActiveGrad" x1="0%" y1="0%" x2="100%" y2="0%">
               <stop offset="0%" stopColor="#4F46E5" />
               <stop offset="100%" stopColor="#0D9488" />
             </linearGradient>
+            <filter id="pinShadow" x="-30%" y="-30%" width="160%" height="160%">
+              <feDropShadow dx="0" dy="2" stdDeviation="2.5" floodColor="#0F172A" floodOpacity="0.22" />
+            </filter>
           </defs>
 
-          {/* City Park & Sector Blocks */}
-          <rect x="0" y="0" width="480" height="220" fill="#EEF2FF" />
-          <rect x="26" y="18" width="90" height="44" rx="8" fill="#E0E7FF" />
-          <rect x="136" y="22" width="110" height="38" rx="8" fill="#D1FAE5" opacity="0.65" />
-          <rect x="268" y="16" width="175" height="46" rx="8" fill="#E0E7FF" />
-          <rect x="34" y="82" width="120" height="58" rx="8" fill="#E0E7FF" />
-          <rect x="176" y="78" width="132" height="62" rx="8" fill="#E0E7FF" />
-          <rect x="328" y="84" width="116" height="56" rx="8" fill="#D1FAE5" opacity="0.55" />
-          <rect x="36" y="158" width="145" height="44" rx="8" fill="#E0E7FF" />
-          <rect x="205" y="158" width="120" height="44" rx="8" fill="#E0E7FF" />
-          <rect x="346" y="158" width="98" height="44" rx="8" fill="#E0E7FF" />
+          <rect x="0" y="0" width="560" height="240" className="twiggy-map-base" />
 
-          {/* Road Grid Arterials */}
-          <g stroke="#FFFFFF" strokeWidth="6" opacity="0.85">
-            <line x1="0" y1="70" x2="480" y2="70" />
-            <line x1="0" y1="148" x2="480" y2="148" />
-            <line x1="126" y1="0" x2="126" y2="220" />
-            <line x1="258" y1="0" x2="258" y2="220" />
-            <line x1="395" y1="0" x2="395" y2="220" />
+          {/* Subtle Urban Water & Parks */}
+          <path
+            d="M 415 0 Q 450 55 432 115 T 470 240 L 560 240 L 560 0 Z"
+            className="twiggy-map-water"
+          />
+          <rect x="28" y="24" width="98" height="52" rx="10" className="twiggy-map-park" />
+          <rect x="296" y="156" width="112" height="58" rx="10" className="twiggy-map-park" />
+
+          {/* Urban City Building Footprints */}
+          <rect x="148" y="20" width="68" height="44" rx="6" className="twiggy-map-block" />
+          <rect x="228" y="20" width="84" height="44" rx="6" className="twiggy-map-block" />
+          <rect x="330" y="18" width="76" height="48" rx="6" className="twiggy-map-block" />
+          <rect x="30" y="92" width="74" height="52" rx="6" className="twiggy-map-block" />
+          <rect x="122" y="92" width="96" height="52" rx="6" className="twiggy-map-block" />
+          <rect x="234" y="88" width="88" height="56" rx="6" className="twiggy-map-block" />
+          <rect x="338" y="90" width="80" height="52" rx="6" className="twiggy-map-block" />
+          <rect x="34" y="162" width="86" height="52" rx="6" className="twiggy-map-block" />
+          <rect x="138" y="160" width="136" height="54" rx="6" className="twiggy-map-block" />
+          <rect x="448" y="34" width="88" height="56" rx="6" className="twiggy-map-block" />
+          <rect x="454" y="114" width="82" height="62" rx="6" className="twiggy-map-block" />
+
+          {/* Secondary Neighborhood Streets */}
+          <g className="twiggy-map-road-minor" strokeWidth="4" fill="none">
+            <line x1="0" y1="44" x2="560" y2="44" />
+            <line x1="0" y1="118" x2="560" y2="118" />
+            <line x1="0" y1="196" x2="560" y2="196" />
+            <line x1="68" y1="0" x2="68" y2="240" />
+            <line x1="220" y1="0" x2="220" y2="240" />
+            <line x1="382" y1="0" x2="382" y2="240" />
+            <line x1="498" y1="0" x2="498" y2="240" />
           </g>
 
-          {/* Road Labels placed neatly in corners */}
-          <text x="14" y="16" fontSize="7.5" fill="#6366F1" fontWeight="700" opacity="0.72">
-            {order.delivery_city.toUpperCase()} CENTRAL CORRIDOR
-          </text>
-          <text x="14" y="210" fontSize="7.5" fill="#0F766E" fontWeight="700" opacity="0.72">
-            TWIGGY EXPRESS LANE · 50 KM/H SPEED
+          {/* Primary Arterial Avenues + Roundabout */}
+          <g className="twiggy-map-road-major" strokeWidth="8.5" fill="none" strokeLinecap="round">
+            <path d="M -10 80 Q 190 74 570 84" />
+            <path d="M -10 154 Q 250 162 570 148" />
+            <path d="M 134 -10 Q 126 120 142 250" />
+            <path d="M 326 -10 Q 334 125 318 250" />
+          </g>
+          <circle cx="328" cy="80" r="14" className="twiggy-map-base" stroke="#CBD5E1" strokeWidth="4" />
+
+          {/* Quiet District Labels */}
+          <text
+            x="24"
+            y="228"
+            fontSize="8"
+            letterSpacing="1.2"
+            fontWeight="700"
+            className="twiggy-map-district-text"
+            opacity="0.7"
+          >
+            {order.delivery_city.toUpperCase()} SECTOR MAP
           </text>
 
-          {/* Unvisited Route Preview (Dashed) */}
+          {/* Remaining Route Corridor (Dashed) */}
           <path
             d={pathD}
             fill="none"
             stroke="#94A3B8"
-            strokeWidth="5"
+            strokeWidth="4.5"
             strokeDasharray="6 6"
             strokeLinecap="round"
+            opacity="0.7"
           />
 
-          {/* Traveled Active Route */}
-          <polyline
-            points={geometry.traveledPolyline}
-            fill="none"
-            stroke="url(#routeGrad)"
-            strokeWidth="5.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
+          {/* Active Route Casing + Gradient Core */}
+          {localRouteT > 0.01 && (
+            <>
+              <polyline
+                points={geometry.traveledPolyline}
+                fill="none"
+                stroke="#1E1B4B"
+                strokeWidth="7.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                opacity="0.22"
+              />
+              <polyline
+                points={geometry.traveledPolyline}
+                fill="none"
+                stroke="url(#routeActiveGrad)"
+                strokeWidth="4.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </>
+          )}
 
-          {/* Restaurant Origin Pin (Pill cleanly above when rider is near origin) */}
-          <g transform={`translate(${geometry.p0.x}, ${geometry.p0.y})`}>
-            <circle r="13" fill="#4F46E5" stroke="#FFFFFF" strokeWidth="2.5" />
-            <text
-              x="0"
-              y="3.5"
-              textAnchor="middle"
-              fontSize="10"
-              fill="#FFFFFF"
-              fontWeight="800"
-            >
+          {/* Origin: Restaurant Pin */}
+          <g transform={`translate(${geometry.p0.x}, ${geometry.p0.y})`} filter="url(#pinShadow)">
+            <circle r="12.5" fill="#4F46E5" stroke="#FFFFFF" strokeWidth="2.5" />
+            <text x="0" y="3.5" textAnchor="middle" fontSize="9.5" fill="#FFFFFF" fontWeight="800">
               R
             </text>
-            <rect
-              x="-48"
-              y={localRouteT < 0.25 ? "18" : "16"}
-              width="96"
-              height="16"
-              rx="6"
-              fill="#312E81"
-              opacity="0.95"
-            />
-            <text
-              x="0"
-              y={localRouteT < 0.25 ? "29" : "27"}
-              textAnchor="middle"
-              fontSize="7.5"
-              fill="#FFFFFF"
-              fontWeight="700"
-            >
-              {order.restaurant_name.slice(0, 16)}
-            </text>
-          </g>
-
-          {/* Delivery Destination Pin */}
-          <g transform={`translate(${geometry.p3.x}, ${geometry.p3.y})`}>
-            <circle r="13" fill="#0D9488" stroke="#FFFFFF" strokeWidth="2.5" />
-            <text
-              x="0"
-              y="3.5"
-              textAnchor="middle"
-              fontSize="10"
-              fill="#FFFFFF"
-              fontWeight="800"
-            >
-              H
-            </text>
-            <rect x="-42" y="16" width="84" height="16" rx="6" fill="#134E4A" opacity="0.92" />
-            <text
-              x="0"
-              y="27"
-              textAnchor="middle"
-              fontSize="7.5"
-              fill="#FFFFFF"
-              fontWeight="700"
-            >
-              Delivery Address
-            </text>
-          </g>
-
-          {/* Animated Moving Delivery Partner Marker */}
-          {order.status !== "CANCELLED" && (
-            <g
-              transform={`translate(${geometry.riderPt.x}, ${geometry.riderPt.y})`}
-              className="transition-all duration-700"
-            >
-              {order.status === "OUT_FOR_DELIVERY" && (
-                <circle r="19" fill="#0D9488" opacity="0.24">
-                  <animate
-                    attributeName="r"
-                    values="14;23;14"
-                    dur="1.4s"
-                    repeatCount="indefinite"
-                  />
-                  <animate
-                    attributeName="opacity"
-                    values="0.35;0.08;0.35"
-                    dur="1.4s"
-                    repeatCount="indefinite"
-                  />
-                </circle>
-              )}
-              <circle r="13" fill="#0F172A" stroke="#2DD4BF" strokeWidth="3" />
-              <text x="0" y="3.5" textAnchor="middle" fontSize="11" fill="#FFFFFF" fontWeight="900">
-                ⚡
-              </text>
-              <rect
-                x={localRouteT < 0.25 ? "14" : "-36"}
-                y={localRouteT < 0.25 ? "-26" : "-30"}
-                width="76"
-                height="16"
-                rx="7"
-                fill="#0F172A"
-              />
-              <text
-                x={localRouteT < 0.25 ? "52" : "0"}
-                y={localRouteT < 0.25 ? "-15.5" : "-19.5"}
-                textAnchor="middle"
-                fontSize="7.5"
-                fill="#5EEAD4"
-                fontWeight="800"
-              >
-                {partner.partner_name.split(" ")[0]} · 50 km/h
+            <g transform={`translate(0, ${geometry.originLabelAbove ? -26 : 24})`}>
+              <rect x="-56" y="-8" width="112" height="17" rx="8.5" fill="#312E81" stroke="#FFFFFF" strokeWidth="1" />
+              <text x="0" y="3" textAnchor="middle" fontSize="7.5" fill="#FFFFFF" fontWeight="700">
+                {restaurantLabelShort}
               </text>
             </g>
-          )}
+          </g>
+
+          {/* Destination: Customer Dropoff Pin */}
+          <g transform={`translate(${geometry.p3.x}, ${geometry.p3.y})`} filter="url(#pinShadow)">
+            {isDelivered && (
+              <circle r="20" fill="#0D9488" opacity="0.2" />
+            )}
+            <circle r="12.5" fill="#0D9488" stroke="#FFFFFF" strokeWidth="2.5" />
+            <text x="0" y="3.5" textAnchor="middle" fontSize="9.5" fill="#FFFFFF" fontWeight="800">
+              {isDelivered ? "✓" : "H"}
+            </text>
+            <g transform={`translate(0, ${geometry.destLabelAbove ? -26 : 24})`}>
+              <rect x="-46" y="-8" width="92" height="17" rx="8.5" fill="#134E4A" stroke="#FFFFFF" strokeWidth="1" />
+              <text x="0" y="3" textAnchor="middle" fontSize="7.5" fill="#FFFFFF" fontWeight="700">
+                {isDelivered ? `Delivered · ${firstName}` : "Dropoff Point"}
+              </text>
+            </g>
+          </g>
+
+          {/* Moving Delivery Partner Marker (Only shown once dispatched/staging away from pickup & hidden once Delivered) */}
+          {!isCancelled &&
+            !isDelivered &&
+            order.status !== "PLACED" &&
+            order.status !== "ACCEPTED" && (
+              <g
+                transform={`translate(${geometry.riderPt.x}, ${geometry.riderPt.y})`}
+                filter="url(#pinShadow)"
+                className="transition-all duration-700"
+              >
+                {isMoving && (
+                  <circle r="18" fill="#0D9488" opacity="0.25">
+                    <animate attributeName="r" values="13;22;13" dur="1.5s" repeatCount="indefinite" />
+                    <animate attributeName="opacity" values="0.38;0.06;0.38" dur="1.5s" repeatCount="indefinite" />
+                  </circle>
+                )}
+                <circle r="11.5" fill="#0F172A" stroke="#2DD4BF" strokeWidth="2.5" />
+                <circle r="3.5" fill="#2DD4BF" />
+                <g
+                  transform={`translate(${localRouteT < 0.22 ? 46 : localRouteT > 0.78 ? -46 : 0}, ${
+                    localRouteT < 0.25
+                      ? geometry.originLabelAbove
+                        ? 24
+                        : -24
+                      : geometry.riderLabelAbove
+                        ? -22
+                        : 22
+                  })`}
+                >
+                  <rect x="-42" y="-8" width="84" height="16" rx="8" fill="#0F172A" stroke="#2DD4BF" strokeWidth="1" />
+                  <text x="0" y="2.8" textAnchor="middle" fontSize="7.3" fill="#5EEAD4" fontWeight="800">
+                    {isMoving ? `${firstName} · ${geometry.speedKmh} km/h` : `${firstName} · En Route`}
+                  </text>
+                </g>
+              </g>
+            )}
         </svg>
 
-        {/* Floating Compass Badge */}
-        <div className="pointer-events-none absolute right-2 top-2 inline-flex items-center gap-1 rounded-lg bg-white/90 px-2 py-1 text-[10px] font-bold text-indigo-900 shadow-sm">
-          <Compass className="h-3 w-3 text-teal-600" />
-          <span>{order.delivery_city}</span>
+        {/* Top-Left Floating Map Telemetry HUD */}
+        <div className="pointer-events-none absolute left-3 top-3 flex max-w-[75%] flex-wrap items-center gap-1.5 rounded-full border border-indigo-200 bg-white/95 px-2.5 py-1 text-[11px] shadow-md backdrop-blur">
+          <span
+            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-extrabold ${hudStatus.badgeTone}`}
+          >
+            {isDelivered ? (
+              <CheckCircle2 className="h-3 w-3" />
+            ) : (
+              <Gauge className="h-3 w-3" />
+            )}
+            {hudStatus.badge}
+          </span>
+          <span className="truncate font-semibold text-slate-700">{hudStatus.detail}</span>
+        </div>
+
+        {/* Top-Right City Badge & Zoom Controls */}
+        <div className="absolute right-3 top-3 flex items-center gap-1.5">
+          <div className="pointer-events-none hidden items-center gap-1 rounded-full border border-indigo-200 bg-white/95 px-2.5 py-1 text-[10px] font-bold text-indigo-900 shadow-md backdrop-blur sm:inline-flex">
+            <Compass className="h-3 w-3 text-teal-600" />
+            <span>{order.delivery_city}</span>
+          </div>
+          <div className="flex items-center rounded-full border border-indigo-200 bg-white/95 p-0.5 shadow-md backdrop-blur">
+            <button
+              type="button"
+              onClick={() => setZoom((z) => Math.max(0.9, Number((z - 0.15).toFixed(2))))}
+              title="Zoom out map"
+              aria-label="Zoom out map"
+              className="rounded-full p-1 text-slate-700 hover:bg-indigo-50 hover:text-indigo-700"
+            >
+              <ZoomOut className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setZoom(1)}
+              title="Recenter route"
+              aria-label="Recenter route"
+              className="rounded-full p-1 text-slate-700 hover:bg-indigo-50 hover:text-indigo-700"
+            >
+              <LocateFixed className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setZoom((z) => Math.min(1.45, Number((z + 0.15).toFixed(2))))}
+              title="Zoom in map"
+              aria-label="Zoom in map"
+              className="rounded-full p-1 text-slate-700 hover:bg-indigo-50 hover:text-indigo-700"
+            >
+              <ZoomIn className="h-3.5 w-3.5" />
+            </button>
+          </div>
         </div>
       </div>
 
-      {/* Live Lat/Lng Coordinate Bar */}
-      <div className="grid grid-cols-1 gap-1 border-t border-indigo-100 bg-white px-3 py-1.5 text-[10px] text-slate-600 sm:grid-cols-3">
-        <div>
-          <strong className="text-indigo-700">Kitchen:</strong>{" "}
-          {geometry.rLat.toFixed(4)}, {geometry.rLng.toFixed(4)}
+      {/* Clean Route Summary Strip (with exact GPS coordinates cleanly scoped to title tooltip) */}
+      <div className="grid grid-cols-1 gap-2 border-t border-indigo-100 bg-white px-3.5 py-2.5 text-[11px] text-slate-600 sm:grid-cols-3">
+        <div className="flex min-w-0 items-center gap-1.5" title={`Kitchen GPS: ${geometry.rLat.toFixed(4)}, ${geometry.rLng.toFixed(4)}`}>
+          <Store className="h-3.5 w-3.5 shrink-0 text-indigo-600" />
+          <span className="truncate">
+            <strong className="text-slate-900">Pickup:</strong> {order.restaurant_name}
+          </span>
         </div>
-        <div className="sm:text-center">
-          <strong className="text-slate-900">Rider GPS:</strong>{" "}
-          {geometry.liveLat.toFixed(4)}, {geometry.liveLng.toFixed(4)}
+        <div
+          className="flex min-w-0 items-center gap-1.5 sm:justify-center"
+          title={`Live GPS: ${geometry.liveLat.toFixed(4)}, ${geometry.liveLng.toFixed(4)}`}
+        >
+          <Navigation className="h-3.5 w-3.5 shrink-0 text-teal-600" />
+          <span className="truncate">
+            <strong className="text-slate-900">Corridor:</strong>{" "}
+            {isDelivered
+              ? `${partner.total_distance_km} km completed`
+              : `${geometry.remainingKm} / ${partner.total_distance_km} km`}
+          </span>
         </div>
-        <div className="sm:text-right">
-          <strong className="text-teal-700">Dropoff:</strong>{" "}
-          {geometry.uLat.toFixed(4)}, {geometry.uLng.toFixed(4)}
+        <div
+          className="flex min-w-0 items-center gap-1.5 sm:justify-end"
+          title={`${order.delivery_address} (${geometry.uLat.toFixed(4)}, ${geometry.uLng.toFixed(4)})`}
+        >
+          <MapPin className="h-3.5 w-3.5 shrink-0 text-teal-600" />
+          <span className="truncate">
+            <strong className="text-slate-900">Dropoff:</strong> {order.delivery_address}
+          </span>
         </div>
       </div>
     </div>

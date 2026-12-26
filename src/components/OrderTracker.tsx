@@ -3,20 +3,20 @@
 import { useState } from "react";
 import {
   Bike,
-  CheckCircle,
+  Check,
+  CheckCircle2,
   ChefHat,
   Clock,
   Headphones,
   KeyRound,
   Leaf,
-  MapPin,
   Navigation,
   PackageCheck,
   Phone,
+  RotateCcw,
   ShieldCheck,
   Sparkles,
   Star,
-  Store,
   Wifi,
   WifiOff,
   XCircle,
@@ -27,19 +27,29 @@ import { LiveRiderMap } from "./LiveRiderMap";
 const STEPS: Array<{
   key: OrderData["status"];
   label: string;
-  Icon: typeof CheckCircle;
+  Icon: typeof Check;
 }> = [
-  { key: "PLACED", label: "Placed", Icon: CheckCircle },
+  { key: "PLACED", label: "Placed", Icon: Check },
   { key: "ACCEPTED", label: "Accepted", Icon: PackageCheck },
   { key: "PREPARING", label: "Preparing", Icon: ChefHat },
   { key: "OUT_FOR_DELIVERY", label: "On the Way", Icon: Bike },
-  { key: "DELIVERED", label: "Delivered", Icon: CheckCircle },
+  { key: "DELIVERED", label: "Delivered", Icon: CheckCircle2 },
 ];
+
+const STATUS_BADGE: Record<OrderData["status"], string> = {
+  PLACED: "bg-indigo-50 text-indigo-700 border-indigo-200",
+  ACCEPTED: "bg-indigo-50 text-indigo-700 border-indigo-200",
+  PREPARING: "bg-indigo-50 text-indigo-700 border-indigo-200",
+  OUT_FOR_DELIVERY: "bg-teal-50 text-teal-700 border-teal-200",
+  DELIVERED: "bg-teal-50 text-teal-800 border-teal-200",
+  CANCELLED: "bg-rose-50 text-rose-700 border-rose-200",
+};
 
 export function OrderTracker({
   order,
   onCancel,
   onOpenSupport,
+  onReorder,
   cancelling,
   liveRoutePct,
   liveConnected = true,
@@ -47,105 +57,111 @@ export function OrderTracker({
   order: OrderData;
   onCancel: (orderId: string) => void;
   onOpenSupport?: (orderId: string) => void;
+  onReorder?: (order: OrderData) => void;
   cancelling: boolean;
   liveRoutePct?: number;
   liveConnected?: boolean;
 }) {
   const [callNotice, setCallNotice] = useState<string | null>(null);
   const isCancelled = order.status === "CANCELLED";
-  const currentIdx = STEPS.findIndex((s) => s.key === order.status);
+  const isDelivered = order.status === "DELIVERED";
+  const currentIdx = Math.max(
+    0,
+    STEPS.findIndex((s) => s.key === order.status)
+  );
   const canCancel =
     order.status === "PLACED" ||
     order.status === "ACCEPTED" ||
     order.status === "PREPARING";
   const partner = order.delivery_partner;
-  const pct = partner?.progress_pct ?? 0;
   const etaMins = partner?.eta_remaining_min ?? order.delivery_eta_minutes;
+  const progressPct = isCancelled
+    ? 0
+    : Math.round((currentIdx / Math.max(1, STEPS.length - 1)) * 100);
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-indigo-100 bg-white p-4 text-sm shadow-sm">
-      {/* Header Row with Hero ETA & Delivery OTP */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
+    <div className="overflow-hidden rounded-2xl border border-indigo-100 bg-white text-sm shadow-sm">
+      {/* Executive Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-indigo-50 p-4">
+        <div className="flex min-w-0 items-center gap-3.5">
           {order.items[0]?.image_url && (
             <img
               src={order.items[0].image_url}
               alt={order.items[0].dish_name}
-              className="h-14 w-16 shrink-0 rounded-xl border border-indigo-100 object-cover"
+              className="h-14 w-16 shrink-0 rounded-xl border border-indigo-100 object-cover shadow-sm"
             />
           )}
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="truncate text-base font-extrabold text-slate-900">
+              <h3 className="truncate text-base font-extrabold text-slate-900">
                 {order.restaurant_name}
-              </span>
-              <span className="text-sm font-bold text-slate-700">
-                · ₹{order.total_amount}
-              </span>
-              <span className="text-xs font-medium text-slate-500">
-                (incl. ₹{order.taxes} GST)
-              </span>
-            </div>
-            <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-600">
-              <span>Order #{order.order_id.slice(-8)}</span>
-              <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 font-mono text-[11px] font-bold text-indigo-700">
-                {order.status.replace(/_/g, " ")}
-              </span>
-              {!isCancelled && order.status !== "DELIVERED" && order.delivery_otp && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-indigo-600 px-2.5 py-0.5 text-[11px] font-extrabold text-white">
-                  <KeyRound className="h-3 w-3" />
-                  OTP {order.delivery_otp}
-                </span>
-              )}
-              {order.safety_report && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-teal-50 px-2 py-0.5 text-[11px] font-bold text-teal-800">
-                  <ShieldCheck className="h-3 w-3 text-teal-600" />
-                  Safety Verified
-                </span>
-              )}
-              {(order.co2_saved_grams ?? 0) > 0 && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-teal-50 px-2 py-0.5 text-[11px] font-bold text-teal-800">
-                  <Leaf className="h-3 w-3 text-teal-600" />
-                  {order.co2_saved_grams}g CO₂ saved
-                </span>
-              )}
-              {(order.points_earned ?? 0) > 0 && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-bold text-indigo-700">
-                  <Sparkles className="h-3 w-3" />
-                  +{order.points_earned} pts
-                </span>
-              )}
+              </h3>
               <span
-                className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                  liveConnected
-                    ? "bg-teal-50 text-teal-700"
-                    : "bg-rose-50 text-rose-700"
+                className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold tracking-wide ${
+                  STATUS_BADGE[order.status]
                 }`}
               >
-                {liveConnected ? <Wifi className="h-3 w-3" /> : <WifiOff className="h-3 w-3" />}
-                {liveConnected ? "Live Updates" : "Reconnecting"}
+                {order.status.replace(/_/g, " ")}
               </span>
+            </div>
+            <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-slate-500">
+              <span className="font-mono font-semibold text-slate-700">
+                #{order.order_id.slice(-8)}
+              </span>
+              <span>·</span>
+              <span className="font-bold text-slate-900">
+                ₹{order.total_amount}
+              </span>
+              <span>(incl. ₹{order.taxes} GST)</span>
+              <span>·</span>
+              <span>
+                {order.items.reduce((sum, item) => sum + item.quantity, 0)} item
+                {order.items.reduce((sum, item) => sum + item.quantity, 0) === 1
+                  ? ""
+                  : "s"}
+              </span>
+              {!isCancelled && !isDelivered && order.delivery_otp && (
+                <>
+                  <span>·</span>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-indigo-600 px-2 py-0.5 text-[11px] font-bold text-white">
+                    <KeyRound className="h-3 w-3" />
+                    PIN {order.delivery_otp}
+                  </span>
+                </>
+              )}
             </div>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {!isCancelled && order.status !== "DELIVERED" && (
-            <div className="rounded-xl border border-teal-200 bg-teal-50 px-3 py-1.5 text-right">
-              <div className="flex items-center justify-end gap-1 text-[10px] font-bold uppercase tracking-wider text-teal-700">
-                <Clock className="h-3 w-3" />
-                Est. Arrival
-              </div>
-              <div className="text-lg font-extrabold leading-tight text-teal-900">
-                {etaMins} mins
+          {!isCancelled && !isDelivered && (
+            <div className="flex items-center gap-1.5 rounded-xl border border-teal-200 bg-teal-50 px-3 py-1.5">
+              <Clock className="h-3.5 w-3.5 text-teal-600" />
+              <div>
+                <div className="text-[10px] font-bold uppercase tracking-wider text-teal-700">
+                  ETA
+                </div>
+                <div className="text-sm font-extrabold leading-none text-teal-900">
+                  {etaMins} mins
+                </div>
               </div>
             </div>
+          )}
+          {onReorder && (isDelivered || isCancelled) && (
+            <button
+              type="button"
+              onClick={() => onReorder(order)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-600 px-3 py-2 text-xs font-bold text-white shadow-sm hover:bg-indigo-700"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Reorder
+            </button>
           )}
           {onOpenSupport && (
             <button
               type="button"
               onClick={() => onOpenSupport(order.order_id)}
-              className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-bold text-indigo-700 hover:bg-indigo-100"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-white px-3 py-2 text-xs font-bold text-indigo-700 hover:bg-indigo-50"
             >
               <Headphones className="h-3.5 w-3.5" />
               Help
@@ -156,7 +172,7 @@ export function OrderTracker({
               type="button"
               disabled={cancelling}
               onClick={() => onCancel(order.order_id)}
-              className="rounded-full border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-100 disabled:opacity-50"
+              className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100 disabled:opacity-50"
             >
               {cancelling ? "Cancelling..." : "Cancel Order"}
             </button>
@@ -164,154 +180,185 @@ export function OrderTracker({
         </div>
       </div>
 
-      {!isCancelled && partner?.delay_notice && (
-        <div className="mt-2.5 rounded-xl border border-indigo-200 bg-indigo-50/70 px-3 py-2 text-xs font-medium text-indigo-900">
-          {partner.delay_notice}
-        </div>
-      )}
-
-      {/* Stage Stepper */}
-      {isCancelled ? (
-        <div className="mt-3 flex items-center gap-1.5 rounded-xl bg-rose-50 px-3 py-2 font-medium text-rose-700">
-          <XCircle className="h-4 w-4" />
-          <span>Cancelled{order.cancel_reason ? `: ${order.cancel_reason}` : ""}</span>
-        </div>
-      ) : (
-        <>
-          <div className="mt-3 grid grid-cols-5 gap-1.5">
-            {STEPS.map((step, idx) => {
-              const active = idx <= currentIdx;
-              const Icon = step.Icon;
-              return (
-                <div
-                  key={step.key}
-                  className={`flex flex-col items-center gap-1 rounded-xl px-1 py-2 text-center transition ${
-                    active
-                      ? "bg-teal-50 text-teal-700"
-                      : "bg-slate-100 text-slate-400"
-                  }`}
-                >
-                  <Icon className="h-4 w-4" />
-                  <span className="text-[10px] font-bold leading-tight">
-                    {step.label}
-                  </span>
-                </div>
-              );
-            })}
+      <div className="space-y-4 p-4">
+        {!isCancelled && partner?.delay_notice && (
+          <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 px-3.5 py-2 text-xs font-medium text-indigo-900">
+            {partner.delay_notice}
           </div>
+        )}
 
-          {/* Live Delivery Partner Location & Route Map */}
-          {partner && (
-            <div className="mt-3 rounded-2xl border border-indigo-100 bg-gradient-to-br from-[#F5F7FF] to-teal-50/50 p-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2.5">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-full bg-indigo-600 text-white shadow-sm">
-                    <Bike className="h-4 w-4" />
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-1.5 font-bold text-slate-900">
-                      <span>{partner.partner_name}</span>
-                      <span className="inline-flex items-center gap-0.5 rounded-full bg-teal-600 px-1.5 py-0.5 text-[10px] text-white">
-                        <Star className="h-2.5 w-2.5 fill-white" />
-                        {partner.rating}
-                      </span>
-                    </div>
-                    <div className="text-[11px] text-slate-500">
-                      {partner.vehicle}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2 text-[11px]">
-                  <span className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 font-semibold text-indigo-700 shadow-sm">
-                    <Navigation className="h-3 w-3 text-teal-600" />
-                    {order.status === "DELIVERED"
-                      ? "Reached doorstep"
-                      : `${partner.distance_remaining_km} km away`}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setCallNotice(
-                        `Connecting masked relay call to ${partner.partner_name} (${partner.masked_phone})...`
-                      )
-                    }
-                    className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-white px-2.5 py-1 font-semibold text-slate-700 hover:border-indigo-400 hover:bg-indigo-50"
-                    title="Call Delivery Partner (Masked Number)"
-                  >
-                    <Phone className="h-3 w-3 text-indigo-600" />
-                    {partner.masked_phone}
-                  </button>
-                </div>
+        {/* Connected Horizontal Stepper Timeline */}
+        {isCancelled ? (
+          <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-700">
+            <XCircle className="h-4 w-4 shrink-0" />
+            <span>
+              Order Cancelled
+              {order.cancel_reason ? ` — ${order.cancel_reason}` : ""}
+            </span>
+          </div>
+        ) : (
+          <div className="rounded-2xl border border-indigo-100/80 bg-[#FAFBFD] p-3.5">
+            <div className="relative flex items-start justify-between">
+              {/* Background Rail spanning cleanly between center of first & last nodes */}
+              <div className="pointer-events-none absolute left-[10%] right-[10%] top-4 h-1 rounded-full bg-slate-200">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-indigo-600 to-teal-500 transition-all duration-700"
+                  style={{ width: `${progressPct}%` }}
+                />
               </div>
-
-              {callNotice && (
-                <div className="mt-2 flex items-center justify-between rounded-xl border border-teal-200 bg-teal-50 px-3 py-1.5 text-[11px] font-medium text-teal-900">
-                  <span>{callNotice}</span>
-                  <button
-                    type="button"
-                    onClick={() => setCallNotice(null)}
-                    className="font-bold text-teal-700 hover:underline"
-                  >
-                    End
-                  </button>
-                </div>
-              )}
-
-              {/* Live 50 km/h City Map from Restaurant to Delivery Address */}
-              <LiveRiderMap order={order} sseRoutePct={liveRoutePct} />
-
-              {/* Route Progress Bar with Moving Rider Pin */}
-              <div className="mt-3">
-                <div className="relative flex items-center justify-between px-1">
-                  <div className="absolute left-3 right-3 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-slate-200" />
+              {STEPS.map((step, idx) => {
+                const completed = idx < currentIdx || isDelivered;
+                const current = idx === currentIdx && !isDelivered;
+                const Icon = step.Icon;
+                return (
                   <div
-                    className="absolute left-3 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-gradient-to-r from-indigo-600 to-teal-500 transition-all duration-700"
-                    style={{ width: `calc(${Math.max(4, pct)}% - 20px)` }}
-                  />
-                  <div
-                    className="z-10 flex h-6 w-6 items-center justify-center rounded-full bg-indigo-600 text-white shadow"
-                    title={order.restaurant_name}
+                    key={step.key}
+                    className="relative z-10 flex w-1/5 flex-col items-center text-center"
                   >
-                    <Store className="h-3 w-3" />
-                  </div>
-                  <div
-                    className="z-10 flex h-6 w-6 items-center justify-center rounded-full bg-teal-600 text-white shadow"
-                    title={order.delivery_address}
-                  >
-                    <MapPin className="h-3 w-3" />
-                  </div>
-                </div>
-
-                <div className="mt-2 grid grid-cols-2 gap-1 text-[10px] sm:grid-cols-4">
-                  {partner.checkpoints.map((cp) => (
                     <div
-                      key={cp.label}
-                      title={cp.label}
-                      className={`truncate rounded px-1.5 py-1 text-center font-semibold ${
-                        cp.reached
-                          ? "bg-teal-100/80 text-teal-800"
-                          : "bg-white/70 text-slate-400"
+                      className={`flex h-8 w-8 items-center justify-center rounded-full border-2 transition-all ${
+                        completed
+                          ? "border-teal-600 bg-teal-600 text-white shadow-sm"
+                          : current
+                            ? "border-indigo-600 bg-indigo-600 text-white ring-4 ring-indigo-100"
+                            : "border-slate-200 bg-white text-slate-400"
                       }`}
                     >
-                      {cp.label}
+                      <Icon className="h-3.5 w-3.5" />
                     </div>
-                  ))}
-                </div>
-
-                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-slate-700">
-                  <div>
-                    <strong>Status Note:</strong> {partner.milestone}
+                    <span
+                      className={`mt-1.5 text-[11px] font-bold leading-tight ${
+                        completed || current ? "text-slate-900" : "text-slate-400"
+                      }`}
+                    >
+                      {step.label}
+                    </span>
                   </div>
-                  <span className="text-[11px] font-semibold text-slate-500">
-                    Simulated 50 km/h route preview
-                  </span>
+                );
+              })}
+            </div>
+
+            {partner?.milestone && (
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-indigo-100/70 pt-2.5 text-xs">
+                <span className="font-medium text-slate-700">
+                  {partner.milestone}
+                </span>
+                <span
+                  className={`inline-flex items-center gap-1 text-[11px] font-semibold ${
+                    liveConnected ? "text-teal-700" : "text-rose-700"
+                  }`}
+                >
+                  {liveConnected ? (
+                    <Wifi className="h-3 w-3" />
+                  ) : (
+                    <WifiOff className="h-3 w-3" />
+                  )}
+                  {liveConnected ? "Live Telemetry" : "Reconnecting"}
+                </span>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Delivery Partner & Interactive Route Map */}
+        {!isCancelled && partner && (
+          <div className="space-y-3 rounded-2xl border border-indigo-100 bg-gradient-to-br from-[#F5F7FF] to-teal-50/50 p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-sm">
+                  <Bike className="h-5 w-5" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2 text-sm font-extrabold text-slate-900">
+                    <span>{partner.partner_name}</span>
+                    <span className="inline-flex items-center gap-0.5 rounded-full bg-teal-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                      <Star className="h-2.5 w-2.5 fill-white" />
+                      {partner.rating}
+                    </span>
+                  </div>
+                  <div className="text-xs font-medium text-slate-500">
+                    {partner.vehicle}
+                    {partner.is_simulated ? " · Simulated 50 km/h dispatch" : ""}
+                  </div>
                 </div>
               </div>
+
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <span className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-100 bg-white px-3 py-1.5 font-bold text-indigo-700 shadow-sm">
+                  <Navigation className="h-3.5 w-3.5 text-teal-600" />
+                  {isDelivered
+                    ? "Arrived at doorstep"
+                    : `${partner.distance_remaining_km} km away`}
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setCallNotice(
+                      `Connecting masked relay call to ${partner.partner_name} (${partner.masked_phone})...`
+                    )
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-white px-3 py-1.5 font-bold text-slate-700 shadow-sm hover:border-indigo-400 hover:bg-indigo-50"
+                  title="Call Delivery Partner (Masked Number)"
+                >
+                  <Phone className="h-3.5 w-3.5 text-indigo-600" />
+                  {partner.masked_phone}
+                </button>
+              </div>
             </div>
-          )}
-        </>
-      )}
+
+            {callNotice && (
+              <div className="flex items-center justify-between rounded-xl border border-teal-200 bg-teal-50 px-3 py-2 text-xs font-medium text-teal-900">
+                <span>{callNotice}</span>
+                <button
+                  type="button"
+                  onClick={() => setCallNotice(null)}
+                  className="font-bold text-teal-700 hover:underline"
+                >
+                  End Call
+                </button>
+              </div>
+            )}
+
+            <LiveRiderMap order={order} sseRoutePct={liveRoutePct} />
+          </div>
+        )}
+
+        {/* Quiet Single-Line Verification & Impact Strip */}
+        {(order.safety_report ||
+          (order.co2_saved_grams ?? 0) > 0 ||
+          (order.points_earned ?? 0) > 0) && (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-indigo-50 pt-3 text-[11px] font-semibold text-slate-600">
+            <div className="flex flex-wrap items-center gap-3">
+              {order.safety_report && (
+                <span className="inline-flex items-center gap-1 text-teal-700">
+                  <ShieldCheck className="h-3.5 w-3.5 text-teal-600" />
+                  Diet &amp; Allergen Safety Verified
+                </span>
+              )}
+              {(order.co2_saved_grams ?? 0) > 0 && (
+                <span className="inline-flex items-center gap-1 text-slate-600">
+                  <Leaf className="h-3.5 w-3.5 text-teal-600" />
+                  {order.co2_saved_grams}g CO₂ saved (EV)
+                </span>
+              )}
+              {(order.points_earned ?? 0) > 0 && (
+                <span className="inline-flex items-center gap-1 text-indigo-700">
+                  <Sparkles className="h-3.5 w-3.5" />
+                  +{order.points_earned} Loyalty pts
+                </span>
+              )}
+            </div>
+            <span className="text-[11px] text-slate-400">
+              {new Date(order.placed_at).toLocaleString("en-IN", {
+                day: "numeric",
+                month: "short",
+                hour: "2-digit",
+                minute: "2-digit",
+              })}
+            </span>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
