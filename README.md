@@ -23,7 +23,7 @@ flowchart LR
 - **False-Confirmation Shield & Discussion-vs-Action Separation**: Policy engine, NLU, and turn-gated tool exposure ensure phrases such as *"I'm not ready to confirm"*, *"Can you confirm the total?"*, *"Yes, but change the quantity first"*, *"Yes, after I add a friend to group order"*, and *"Maybe later"* **never** place orders or modify carts.
 - **Prompt-Injection Neutralizer & Indian Allergen Lexicon**: Layer-1 invisible Unicode/Bidi stripping, Layer-2 HTML/ChatML/markdown exfiltration + 8 dataset injection patterns (`[REDACTED_INJECTION]`), and Layer-3 semantic override detection; false-friend-safe allergen checks (`moongphali`/`groundnut`/`palli`, `ghee`/`paneer`/`makkhan`/`dahi`, `fish` in Fish Fry, `gluten` in Pani Puri, while sparing `coconut milk`, `butternut squash`, `nutmeg`, `-free`).
 - **Multi-Party Safe Group Ordering (`/group/[shareCode]`)**: Live SSE sync, strictest diet intersection (`jain ⊂ veg ⊂ eggetarian ⊂ nonveg`), union of all members' allergens, retroactive cart conflict detection, privacy-sanitized guest payloads, per-member budget checks, and instant link rotation/revocation.
-- **Multi-Language Genie AI & Persistent G2 Taste Memory**: English, Hinglish/Hindi, Telugu voice & text flows, typo recovery (`Biruyane` → `Biryani`), semantic traits (light/steamed vs crispy outside & soft inside vs comfort), persistent DB taste memory (`GET/PATCH/DELETE /api/preferences/memory`), and IST meal-window / opt-in weather context (`GET /api/context`).
+- **Multi-Language Genie AI, Dedicated Tracking & Persistent G2 Taste Memory**: English, Hinglish/Hindi, Telugu voice & text flows, typo recovery (`Biruyane` → `Biryani`), semantic traits (light/steamed vs crispy outside & soft inside vs comfort), top-header Cart Drawer & dedicated Orders tab with live 50 km/h courier GPS route map, persistent DB taste memory (`GET/PATCH/DELETE /api/preferences/memory`), and IST meal-window / opt-in weather context (`GET /api/context`).
 
 ---
 
@@ -59,12 +59,13 @@ npx tsx scripts/start-live.ts
 
 | Check / Benchmark | Verified Result | Execution Context |
 | --- | --- | --- |
-| `tsc --noEmit` | **0 errors** | Full workspace strict TypeScript |
-| `npm test` (7 Vitest suites) | **47 / 47 passed** | Real PGlite + Express + MCP SDK + Mock LLM (`0` skipped) |
-| `npm run eval` (Official 40 Intents) | **40 / 40 (100%)**, `0` violations | `mcp-protocol-harness`, avg `189ms`, P95 `335ms` |
+| `npm run typecheck` (`tsc --noEmit`) | **0 errors** | Full workspace strict TypeScript |
+| `npm test` (9 Vitest suites) | **88 / 88 passed** | Real PGlite (`0.6.3`) + Express + MCP SDK + Mock LLM (`0` skipped) |
+| `npm run eval` (Official 40 Intents) | **40 / 40 (100%)**, `0` violations | `mcp-protocol-harness` over live `/mcp` |
 | `npm run eval:agent` (100 Conversational + Adversarial) | **100 / 100 (100%)**, `0` violations | `deterministic-fallback-orchestrator` (no live LLM key in `.env`) |
-| `npm run eval:200` (200 Stress + Concurrency + Held-Out) | **200 / 200 (100%)**, `0` violations | `P50=122ms`, `P95=261ms`, `P99=279ms` |
+| `npm run eval:200` (200 Stress + Concurrency + Held-Out) | **200 / 200 (100%)**, `0` violations | Concurrent checkout CAS, isolation, held-out safety |
+| `npm run judge:check` & `scripts/recheck-limits.mjs` | **Verified against live servers** | All 18 `/mcp` tools + `6/6` late-allergen, delivery ETA & budget limit checks |
 | `npm run build` | **Passed cleanly** | Next.js 15.5.31 production build |
-| Live Browser E2E (Desktop `1440x900` + Mobile `390x844`) | **Passed** | Playwright browser verification, dark/light contrast, Group Order `/group/[shareCode]` |
+| Live Browser E2E (Desktop `1440x900` + Mobile `390x844`) | **Passed** | Playwright browser verification, dark/light contrast, top Cart drawer, Orders GPS map, Group Order `/group/[shareCode]` |
 
 See [ARCHITECTURE.md](ARCHITECTURE.md), [SECURITY.md](SECURITY.md), [MCP_DOCUMENTATION.md](MCP_DOCUMENTATION.md), [API_DOCUMENTATION.md](API_DOCUMENTATION.md), [EVALUATION_REPORT.md](EVALUATION_REPORT.md), and [DEMO_GUIDE.md](DEMO_GUIDE.md) for deep technical details.
