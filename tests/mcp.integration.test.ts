@@ -111,6 +111,19 @@ describe("Live Streamable HTTP /mcp & Zero-Trust Guardrail Integration", () => {
     return json.token;
   }
 
+  it("denies anonymous cart and checkout writes and rejects incomplete registration", async () => {
+    const post = (path: string, body: object) => fetch(baseUrl + path, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+    });
+    for (const path of ["/api/cart/items", "/api/orders/preview", "/api/orders/place"]) {
+      expect((await post(path, { dish_id: "D0001", quantity: 1 })).status).toBe(401);
+    }
+    const incomplete = await post("/api/auth/register", {
+      name: "Guest", email: "no-address@example.com", password: "local-test-only", address: "   ",
+    });
+    expect(incomplete.status).toBe(400);
+  });
+
   it("exposes all 8 required MCP tools and validates official R001 / D0001 IDs", async () => {
     const token = await mintEvalToken({
       diet: "veg",
@@ -335,9 +348,14 @@ describe("Live Streamable HTTP /mcp & Zero-Trust Guardrail Integration", () => {
       const { share_code } = (await shareRes.json()) as { share_code: string };
 
       // Strict Jain + Dairy-free friend joins
+      const guestToken = await mintEvalToken({ diet: "jain", allergens: ["dairy"], city: "Bengaluru", budget: 400 });
+      for (const suffix of ["join", "items"]) {
+        const anon = await fetch(`${baseUrl}/api/group-cart/${share_code}/${suffix}`, { method: "POST" });
+        expect(anon.status).toBe(401);
+      }
       const joinRes = await fetch(`${baseUrl}/api/group-cart/${share_code}/join`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${guestToken}` },
         body: JSON.stringify({
           guestName: "Ananya",
           diet: "jain",

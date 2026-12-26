@@ -224,6 +224,25 @@ describe("Conversational Genie Agent, Memory, Failover & 20-Scenario Suite", () 
     return readAgentResponse(res);
   }
 
+  it("asks one preference question, searches on follow-up and never adds while discussing", async () => {
+    const first = await sendTurn("Can you suggest me some food?");
+    expect(first.text.match(/\?/g)).toHaveLength(1);
+    expect(first.tools).toHaveLength(0);
+    const conversationId = first.conversationId!;
+    const matches = await sendTurn("Something spicy under ₹300", { conversationId });
+    expect(matches.tools.map(t => t.toolName)).toEqual(["search_restaurants"]);
+    const detail = await sendTurn("Tell me about the first one", { conversationId });
+    expect(detail.tools).toHaveLength(0);
+    expect(detail.text).toContain("₹");
+    const none = await sendTurn("Suggest best biryani budget friendly under ₹10", { conversationId });
+    expect(none.text).toMatch(/couldn't find/i);
+    expect(none.text).not.toMatch(/rasmalai|chole bhature/i);
+    expect(none.tools.every(t => t.toolName === "search_restaurants")).toBe(true);
+    const stale = await sendTurn("Add the first one", { conversationId });
+    expect(stale.tools).toHaveLength(0);
+    expect(stale.text).toContain("no matching items");
+  });
+
   it("isolates PostgreSQL conversations across users cleanly", async () => {
     const convA = await createUserConversation(userA.id, "Private User A Chat", "en");
     expect(convA.id).toBeTruthy();
@@ -289,7 +308,7 @@ describe("Conversational Genie Agent, Memory, Failover & 20-Scenario Suite", () 
                   type: "tool-call",
                   toolCallId: "tc_search_1",
                   toolName: "search_dishes",
-                  input: JSON.stringify({ query: "biryani", max_price: 350 }),
+                  input: JSON.stringify({ query: "dosa", max_price: 350 }),
                 },
                 {
                   type: "finish",
@@ -308,7 +327,7 @@ describe("Conversational Genie Agent, Memory, Failover & 20-Scenario Suite", () 
               {
                 type: "text-delta",
                 id: "t1",
-                delta: "Here are verified VEG, peanut-safe biryani matches in Bengaluru under ₹350!",
+                delta: "Here are verified VEG, peanut-safe dosa matches in Bengaluru under ₹350!",
               },
               { type: "text-end", id: "t1" },
               {
@@ -322,7 +341,7 @@ describe("Conversational Genie Agent, Memory, Failover & 20-Scenario Suite", () 
       },
     });
 
-    const out = await sendTurn("Suggest spicy biryani under 350", {
+    const out = await sendTurn("Suggest dosa under 350", {
       modelCandidatesOverride: [
         { label: "gemini-2.5-flash", provider: "google", model: failingPrimary },
         { label: "gpt-4o-mini", provider: "openai-compatible", model: healthyFallbackLlm },
@@ -332,11 +351,11 @@ describe("Conversational Genie Agent, Memory, Failover & 20-Scenario Suite", () 
     expect(out.mode).toBe("llm");
     expect(out.model).toBe("gpt-4o-mini");
     expect(out.tools.some((t) => t.toolName === "search_dishes")).toBe(true);
-    expect(out.text).toContain("VEG, peanut-safe biryani matches");
+    expect(out.text).toContain("VEG, peanut-safe dosa matches");
 
     expect(out.conversationId).toBeTruthy();
     const persisted = await getUserConversationWithMessages(userA.id, out.conversationId!);
-    expect(persisted?.messages.length).toBeGreaterThanOrEqual(2);
+    expect(persisted?.messages.length).toBe(2);
     expect(persisted?.memory.recommendedDishes.length).toBeGreaterThan(0);
 
     const restoredToolParts = (persisted?.messages[1]?.parts as Array<Record<string, unknown>> | undefined) ?? [];
@@ -358,7 +377,7 @@ describe("Conversational Genie Agent, Memory, Failover & 20-Scenario Suite", () 
             {
               type: "text-delta",
               id: "t2",
-              delta: "Based on those VEG biryani picks we just found, the first one offers great value!",
+              delta: "Based on those VEG dosa picks we just found, the first one offers great value!",
             },
             { type: "text-end", id: "t2" },
             {
@@ -376,7 +395,7 @@ describe("Conversational Genie Agent, Memory, Failover & 20-Scenario Suite", () 
         { label: "gpt-4o-mini", provider: "openai-compatible", model: followUpLlm },
       ],
     });
-    expect(out2.text).toContain("VEG biryani picks");
+    expect(out2.text).toContain("VEG dosa picks");
   });
 
   it("handles all 20 conversational, multilingual, context-memory, and safety scenarios cleanly in fallback mode", async () => {

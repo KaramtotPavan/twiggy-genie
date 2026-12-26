@@ -23,6 +23,7 @@ import { getCityInfo } from "./geo";
 import {
   checkDishAllergens,
   normalizeAllergenList,
+  strictestDiet,
   sanitizeUntrustedText,
 } from "./guardrails";
 import { eventBus } from "./events";
@@ -218,10 +219,10 @@ export function createApiRouter() {
     asyncHandler(async (req, res) => {
       const schema = z.object({
         email: z.string().email(),
-        password: z.string().min(4),
-        name: z.string().min(1),
+        password: z.string().min(8),
+        name: z.string().trim().min(1).max(100),
         city: z.string().default("Bengaluru"),
-        address: z.string().optional(),
+        address: z.string().trim().min(5).max(250),
         diet: z.string().default("veg"),
         allergens: z.array(z.string()).optional().default([]),
         budget: z.number().int().positive().optional().default(500),
@@ -245,7 +246,7 @@ export function createApiRouter() {
           passwordHash,
           name: body.name.trim(),
           city: cityInfo.canonical,
-          address: body.address?.trim() || cityInfo.defaultAddress,
+          address: body.address,
           lat: cityInfo.lat,
           lng: cityInfo.lng,
           diet,
@@ -352,7 +353,7 @@ export function createApiRouter() {
       const schema = z.object({
         name: z.string().min(1).optional(),
         city: z.string().optional(),
-        address: z.string().optional(),
+        address: z.string().trim().min(5).max(250).optional(),
         lat: z.number().min(-90).max(90).optional(),
         lng: z.number().min(-180).max(180).optional(),
         diet: z.string().optional(),
@@ -712,8 +713,19 @@ export function createApiRouter() {
     })
   );
 
+  // Keep the database's participant label stable per invite and account.
+  // A client-supplied display name alone must never select someone else's share.
+  async function memberFor(shareCode: string, userId: string) {
+    const user = await prisma.user.findUniqueOrThrow({
+      where: { id: userId }, select: { name: true, diet: true, allergens: true, budget: true },
+    });
+    const tag = crypto.createHash("sha256").update(shareCode + ":" + userId).digest("hex").slice(0, 10);
+    return { ...user, guestName: user.name.trim() + " · " + tag };
+  }
+
   router.get(
     "/group-cart/:shareCode",
+    requireAuth,
     groupPublicLimiter,
     asyncHandler(async (req, res) => {
       const shareCode = paramStr(req.params.shareCode);
@@ -739,6 +751,7 @@ export function createApiRouter() {
 
   router.post(
     "/group-cart/:shareCode/join",
+    requireAuth,
     groupPublicLimiter,
     asyncHandler(async (req, res) => {
       const schema = z.object({
@@ -749,7 +762,13 @@ export function createApiRouter() {
       });
       const shareCode = paramStr(req.params.shareCode);
       const body = schema.parse(req.body ?? {});
-      const cartData = await joinGroupCart(shareCode, body);
+      const member = await memberFor(shareCode, req.userId!);
+      const cartData = await joinGroupCart(shareCode, {
+        guestName: member.guestName,
+        diet: strictestDiet([member.diet, normalizeDietInput(body.diet)]),
+        allergens: [...member.allergens, ...body.allergens],
+        budget: Math.min(member.budget, body.budget ?? member.budget),
+      });
       const cartRecord = await prisma.cart.findUnique({
         where: { shareCode },
         select: { userId: true },
@@ -772,6 +791,7 @@ export function createApiRouter() {
 
   router.post(
     "/group-cart/:shareCode/items",
+    requireAuth,
     groupPublicLimiter,
     asyncHandler(async (req, res) => {
       const schema = z.object({
@@ -781,11 +801,14 @@ export function createApiRouter() {
         replace_restaurant: z.boolean().optional(),
       });
       const body = schema.parse(req.body ?? {});
-      const cartData = await addGroupCartItem(
-        paramStr(req.params.shareCode),
-        body.guestName,
-        body
-      );
+      const code = paramStr(req.params.shareCode);
+      const member = await memberFor(code, req.userId!);
+      const joined = await prisma.groupParticipant.findFirst({
+        where: { cart: { shareCode: code }, guestName: member.guestName },
+        select: { id: true },
+      });
+      if (!joined) throw new ValidationError("Join this group first.", "JOIN_REQUIRED", 403);
+      const cartData = await addGroupCartItem(code, member.guestName, body);
       res.json({ cart: cartData });
     })
   );

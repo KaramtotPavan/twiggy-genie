@@ -76,7 +76,7 @@ function getApiBaseUrl(): string {
 }
 
 const API_URL = getApiBaseUrl();
-const TOKEN_KEY = "twiggy_genie_jwt";
+const TOKEN_KEY = "twiggy_account_session";
 
 const ALLERGEN_OPTIONS = [
   "peanut",
@@ -234,13 +234,15 @@ export default function HomePage() {
 
   // Auth states
   const [authMode, setAuthMode] = useState<"login" | "register">("login");
-  const [email, setEmail] = useState(process.env.NEXT_PUBLIC_HOSTED === "true" ? "" : "aarav@twiggy.in");
-  const [password, setPassword] = useState(process.env.NEXT_PUBLIC_HOSTED === "true" ? "" : "twiggy123");
-  const [regName, setRegName] = useState("Priya Nair");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [regName, setRegName] = useState("");
+  const [regAddress, setRegAddress] = useState("");
+  const [checkingSession, setCheckingSession] = useState(true);
   const [regCity, setRegCity] = useState("Bengaluru");
   const [regDiet, setRegDiet] = useState("veg");
   const [regBudget, setRegBudget] = useState(500);
-  const [regAllergens, setRegAllergens] = useState<string[]>(["peanut"]);
+  const [regAllergens, setRegAllergens] = useState<string[]>([]);
   const [authError, setAuthError] = useState<string | null>(null);
   const [authBusy, setAuthBusy] = useState(false);
 
@@ -592,6 +594,7 @@ export default function HomePage() {
         }>("/api/context").catch(() => null),
       ]);
       if (tokenRef.current !== startedToken) return;
+      if (profileRes.user.isEvalUser) throw new Error("Sign in with your own account.");
       setUser(profileRes.user);
       setCustomAddress(profileRes.user.address);
       setHeaderAddressInput(profileRes.user.address);
@@ -642,7 +645,9 @@ export default function HomePage() {
       ]);
     } catch {
       if (rotatingRef.current || tokenRef.current !== startedToken) return;
-      localStorage.removeItem(TOKEN_KEY);
+      sessionStorage.removeItem(TOKEN_KEY);
+      tokenRef.current = null;
+      setAuthError("Could not load your account. Please sign in again.");
       setToken(null);
       setUser(null);
     }
@@ -697,11 +702,17 @@ export default function HomePage() {
     const isDark = savedTheme === "dark";
     setDarkMode(isDark);
     document.documentElement.classList.toggle("dark", isDark);
-    const saved = localStorage.getItem(TOKEN_KEY);
+    // Retire persistent sessions from the old one-click demo.
+    localStorage.removeItem("twiggy_genie_jwt");
+    const saved = sessionStorage.getItem(TOKEN_KEY);
     if (saved) {
       tokenRef.current = saved;
       setToken(saved);
-      void refreshAllState();
+      void refreshAllState().finally(() => setCheckingSession(false));
+    } else {
+      setCheckingSession(false);
+      // Start waking the API while the user fills out the form.
+      void fetch(`${API_URL}/api/health`, { cache: "no-store" }).catch(() => {});
     }
   }, [refreshAllState]);
 
@@ -964,6 +975,9 @@ export default function HomePage() {
     setAuthError(null);
     setAuthBusy(true);
     try {
+      if (authMode === "register" && (!regName.trim() || regAddress.trim().length < 5)) {
+        throw new Error("Enter your name and a complete delivery address.");
+      }
       const endpoint =
         authMode === "login" ? "/api/auth/login" : "/api/auth/register";
       const payload =
@@ -972,17 +986,21 @@ export default function HomePage() {
           : {
               email,
               password,
-              name: regName,
+              name: regName.trim(),
+              address: regAddress.trim(),
               city: regCity,
               diet: regDiet,
               allergens: regAllergens,
-              budget: Number(regBudget) || 500,
+              budget: Number(regBudget),
             };
       const res = await fetch(`${API_URL}${endpoint}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
+      if (res.status >= 500 || !res.headers.get("content-type")?.includes("application/json")) {
+        throw new Error("The ordering service is starting up. Please try again in a minute.");
+      }
       const data = (await res.json()) as {
         token?: string;
         user?: UserProfile;
@@ -991,7 +1009,13 @@ export default function HomePage() {
       if (!res.ok || !data.token) {
         throw new Error(data.message || "Authentication failed");
       }
-      localStorage.setItem(TOKEN_KEY, data.token);
+      setPassword("");
+      sessionStorage.setItem(TOKEN_KEY, data.token);
+      const invite = new URLSearchParams(window.location.search).get("group");
+      if (invite && /^[a-zA-Z0-9_-]+$/.test(invite)) {
+        window.location.replace("/group/" + invite);
+        return;
+      }
       tokenRef.current = data.token;
       setToken(data.token);
       activeConversationIdRef.current = null;
@@ -1007,48 +1031,6 @@ export default function HomePage() {
     }
   }
 
-  async function handleJudgePersona(
-    persona: {
-      name: string;
-      city: string;
-      diet: string;
-      allergens: string[];
-      budget: number;
-    },
-    targetTab: ActiveTab = "delivery",
-    cuisineFilter = "All"
-  ) {
-    setAuthError(null);
-    setAuthBusy(true);
-    try {
-      const res = await fetch(`${API_URL}/api/eval/token`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(persona),
-      });
-      const data = (await res.json()) as { token?: string; message?: string };
-      if (!res.ok || !data.token) {
-        throw new Error(data.message || "Failed to mint eval persona token");
-      }
-      localStorage.setItem(TOKEN_KEY, data.token);
-      tokenRef.current = data.token;
-      setToken(data.token);
-      activeConversationIdRef.current = null;
-      setActiveConversationId(null);
-      setConversationsList([]);
-      setShowHistoryList(false);
-      setMessages([]);
-      setPreviewInfo(null);
-      setRestCuisine(cuisineFilter);
-      setActiveTab(targetTab);
-      await refreshAllState();
-    } catch (err) {
-      setAuthError(err instanceof Error ? err.message : "Failed to start demo");
-    } finally {
-      setAuthBusy(false);
-    }
-  }
-
   useEffect(() => {
     if (showFloatingGenie) {
       floatingChatEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -1056,26 +1038,12 @@ export default function HomePage() {
   }, [showFloatingGenie, messages.length]);
 
   function handleLogout() {
-    localStorage.removeItem(TOKEN_KEY);
+    sessionStorage.removeItem(TOKEN_KEY);
+    // Drop all in-memory chat, profile and checkout data on account change.
     tokenRef.current = null;
     setToken(null);
     setUser(null);
-    setCart(null);
-    setOrders([]);
-    setSelectedTrackOrderId(null);
-    setDismissedLiveStripOrderId(null);
-    setSupportTickets([]);
-    activeConversationIdRef.current = null;
-    setActiveConversationId(null);
-    setConversationsList([]);
-    setShowHistoryList(false);
-    setMessages([]);
-    setPreviewInfo(null);
-    setExpandedRestId(null);
-    setExpandedMenu(null);
-    setShowLocationPicker(false);
-    setShowFloatingGenie(false);
-    setCartOpen(false);
+    window.location.replace("/");
   }
 
   function handleGoHome() {
@@ -1175,7 +1143,7 @@ export default function HomePage() {
       }
       const base = [
         "Hi Genie!",
-        "Suggest best biryani budget friendly",
+        "Suggest something spicy under ₹300",
         "High protein dinner under ₹400",
         "Plan a dinner for 3 under ₹750",
         ...(ordersCount > 0 ? ["Where is my delivery partner?"] : []),
@@ -1213,7 +1181,17 @@ export default function HomePage() {
       return floating ? chips.slice(0, 3) : chips;
     }
 
-    if (toolSet.has("preview_order")) {
+    const replyText = lastAssistant.parts.map(p => p.type === "text" ? p.text : "").join("");
+    if (replyText.includes("What sounds good under")) {
+      return ["Something light", "Something spicy", "A filling meal"];
+    }
+    if (replyText.includes("High-Value Safeguard Check")) {
+      return ["Yes, finalize high-value order", "Preview cart", "Clear cart"];
+    }
+    const successfulPreview = lastAssistant.parts.filter(isToolUIPart).some(part =>
+      getToolOrDynamicToolName(part) === "preview_order" && "output" in part &&
+      !!(part.output as { confirmation_id?: string } | undefined)?.confirmation_id);
+    if (successfulPreview) {
       const chips =
         lang === "hi"
           ? ["Haan, order confirm karo", "Do kar do", "Bill 60-40 split karo", "Cart dikhao"]
@@ -1223,6 +1201,11 @@ export default function HomePage() {
       return floating ? chips.slice(0, 3) : chips;
     }
 
+    const emptySearch = lastAssistant.parts.filter(isToolUIPart).some(part => {
+      const out = "output" in part ? part.output as { exact_matches?: unknown[] } : null;
+      return out?.exact_matches?.length === 0;
+    });
+    if (emptySearch) return ["Show other dishes", "Show South Indian food", "Show my cart"];
     if (
       toolSet.has("search_restaurants") ||
       toolSet.has("search_dishes") ||
@@ -2664,248 +2647,32 @@ export default function HomePage() {
   }
 
   // ==================== LOGGED-OUT ROYAL INDIGO & TEAL HERO ====================
+  if (checkingSession) {
+    return <main role="status" className="grid min-h-screen place-items-center bg-indigo-50 font-bold text-indigo-800">Opening Twiggy Genie…</main>;
+  }
+
   if (!token || !user) {
     return (
-      <div className="min-h-screen bg-[#F5F7FF]">
-        <section className="bg-gradient-to-br from-[#312E81] via-[#4F46E5] to-[#0D9488] px-4 pb-12 pt-6 text-white shadow-lg">
-          <div className="mx-auto max-w-6xl">
-            <header className="mb-8 flex flex-wrap items-center justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white text-xl font-black text-indigo-700 shadow">
-                  TG
-                </div>
-                <div>
-                  <div className="text-xl font-extrabold tracking-tight">
-                    Twiggy Genie
-                  </div>
-                  <div className="text-[11px] font-medium text-indigo-100">
-                    Food Delivery · Genie AI Assistant · Safe Group Cart · Live Rider &amp; Care
-                  </div>
-                </div>
-              </div>
-              <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
-                <button
-                  type="button"
-                  onClick={toggleDarkMode}
-                  aria-label="Toggle dark mode"
-                  className="inline-flex items-center gap-1 rounded-full bg-white/15 px-3 py-1.5 text-white backdrop-blur-sm hover:bg-white/25"
-                >
-                  {darkMode ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
-                  {darkMode ? "Light" : "Dark"}
-                </button>
-                <span className="rounded-full bg-white/15 px-3 py-1.5 backdrop-blur-sm">
-                  120 Restaurants · 3,000 Dishes · 6 Cities
-                </span>
-              </div>
-            </header>
-
-            <div className="mb-8 text-center">
-              <h1 className="mx-auto max-w-3xl text-3xl font-extrabold leading-tight tracking-tight sm:text-5xl">
-                Order safe, personalized food in seconds with Twiggy Genie.
+      <main className="min-h-screen bg-[#F5F7FF] px-4 py-8 sm:py-12">
+        <section className="mx-auto w-full max-w-md">
+          <header className="mb-6 flex items-center gap-3">
+            <span className="grid h-12 w-12 place-items-center rounded-2xl bg-indigo-700 text-lg font-black text-white">TG</span>
+            <span className="text-xl font-extrabold tracking-tight text-indigo-800">Twiggy Genie</span>
+            <button type="button" className="ml-auto rounded-full border border-indigo-200 p-2 text-indigo-600" onClick={toggleDarkMode} aria-label="Toggle dark mode">
+              {darkMode ? <Sun size={18}/> : <Moon size={18}/>}
+            </button>
+          </header>
+          <div className="rounded-3xl border border-indigo-100 bg-white p-6 shadow-lg shadow-indigo-900/5 sm:p-8">
+              <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+                {authMode === "login" ? "Welcome back" : "Create your account"}
               </h1>
-              <p className="mx-auto mt-3 max-w-2xl text-xs text-indigo-100 sm:text-sm">
-                Smart AI ordering with automatic dietary &amp; allergy protection, shared
-                group carts, GST itemized billing, live courier route tracking,
-                and 24×7 Twiggy Care Support.
+              <p className="mb-6 mt-2 text-sm text-slate-600">
+                {authMode === "login" ? "Sign in to browse restaurants, chat with Genie and manage your orders." : "Genie uses your delivery details and food preferences to find dishes for you."}
               </p>
-            </div>
-
-            {/* 4 Core Service Cards (Interactive Quick-Launch) */}
-            <div className="grid items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {[
-                {
-                  title: "FOOD DELIVERY",
-                  sub: "120 RESTAURANTS · 6 CITIES",
-                  offer: "FREE DEL ≥₹199 · GST BILL",
-                  img: "/images/services/food-delivery.svg",
-                  tab: "delivery" as ActiveTab,
-                },
-                {
-                  title: "GENIE AI",
-                  sub: "ENGLISH, HINGLISH & TELUGU",
-                  offer: "ALLERGY & DIET GUARD",
-                  img: "/images/services/genie-ai.svg",
-                  tab: "chat" as ActiveTab,
-                },
-                {
-                  title: "SAFE GROUP ORDER",
-                  sub: "MULTI-PARTY SHARED CART",
-                  offer: "AUTO CONFLICT LOCK",
-                  img: "/images/services/group-order.svg",
-                  tab: "delivery" as ActiveTab,
-                },
-                {
-                  title: "LIVE RIDER & CARE",
-                  sub: "LIVE ROUTE MAP + 24×7 DESK",
-                  offer: "SSE TRACKER & HELP",
-                  img: "/images/services/live-track.svg",
-                  tab: "orders" as ActiveTab,
-                },
-              ].map((svc) => (
-                <button
-                  key={svc.title}
-                  type="button"
-                  disabled={authBusy}
-                  onClick={() =>
-                    void handleJudgePersona(
-                      {
-                        name: "Judge Demo (Veg + Peanut)",
-                        city: "Bengaluru",
-                        diet: "veg",
-                        allergens: ["peanut"],
-                        budget: 350,
-                      },
-                      svc.tab
-                    )
-                  }
-                  className="flex h-full w-full items-center justify-between gap-2 rounded-[24px] bg-white p-4 text-left text-slate-900 shadow-md transition hover:-translate-y-0.5 hover:ring-2 hover:ring-teal-400"
-                >
-                  <div className="flex min-w-0 flex-1 flex-col justify-between space-y-1.5">
-                    <div className="text-sm font-extrabold leading-snug tracking-tight text-indigo-950">
-                      {svc.title}
-                    </div>
-                    <div className="text-[11px] font-semibold leading-tight text-slate-500">
-                      {svc.sub}
-                    </div>
-                    <div className="inline-block w-fit whitespace-nowrap rounded-full bg-indigo-50 px-2.5 py-0.5 text-[10px] font-extrabold text-indigo-700">
-                      {svc.offer}
-                    </div>
-                    <div className="pt-1">
-                      <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-teal-600 text-white">
-                        <ArrowRight className="h-3.5 w-3.5" />
-                      </span>
-                    </div>
-                  </div>
-                  <img
-                    src={svc.img}
-                    alt={svc.title}
-                    className="h-24 w-24 shrink-0 rounded-2xl object-cover"
-                  />
-                </button>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* Visual Category Strip + Auth & 1-Click Judge Demo */}
-        <section className="mx-auto max-w-6xl px-4 py-8">
-          <div className="mb-8">
-            <h2 className="mb-3 text-lg font-extrabold text-slate-900">
-              Explore cuisines across 6 Indian cities (click to launch filtered storefront)
-            </h2>
-            <div className="grid grid-cols-4 gap-3 sm:grid-cols-8">
-              {MIND_CATEGORIES.map((cat) => (
-                <button
-                  key={cat.label}
-                  type="button"
-                  disabled={authBusy}
-                  onClick={() =>
-                    void handleJudgePersona(
-                      {
-                        name: "Judge Demo (Veg + Peanut)",
-                        city: "Bengaluru",
-                        diet: "veg",
-                        allergens: ["peanut"],
-                        budget: 350,
-                      },
-                      "delivery",
-                      cat.cuisine
-                    )
-                  }
-                  className="flex flex-col items-center rounded-2xl border border-indigo-100 bg-white p-2.5 text-center shadow-sm transition hover:-translate-y-0.5 hover:border-indigo-500"
-                >
-                  <img
-                    src={cat.img}
-                    alt={cat.label}
-                    className="h-16 w-20 rounded-xl object-cover"
-                  />
-                  <span className="mt-1.5 text-[11px] font-bold text-slate-700">
-                    {cat.label}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="grid gap-8 lg:grid-cols-12">
-            {/* 1-Click Judge Personas */}
-            <div className="space-y-3 lg:col-span-6">
-              <div className="text-xs font-extrabold uppercase tracking-wider text-indigo-700">
-                1-Click Demo Profiles
-              </div>
-              <p className="text-xs text-slate-500">
-                Jump straight into any dietary &amp; allergy profile to browse
-                menus, set your live delivery address, order with Genie AI, track
-                riders, and share group carts:
-              </p>
-
-              {[
-                {
-                  label: "Veg + Peanut Allergy · Bengaluru (₹350 budget)",
-                  desc: "Tests spicy under ₹300, moongphali synonym guardrails & Group Join",
-                  badge: "RECOMMENDED DEMO",
-                  persona: {
-                    name: "Judge Demo (Veg + Peanut)",
-                    city: "Bengaluru",
-                    diet: "veg",
-                    allergens: ["peanut"],
-                    budget: 350,
-                  },
-                },
-                {
-                  label: "Jain + Gluten-Free · Delhi (₹450 budget)",
-                  desc: "Strictest Jain diet + naan/roti/paratha gluten allergen filtering",
-                  badge: "STRICT JAIN",
-                  persona: {
-                    name: "Judge Demo (Jain + Gluten)",
-                    city: "Delhi",
-                    diet: "jain",
-                    allergens: ["gluten"],
-                    budget: 450,
-                  },
-                },
-                {
-                  label: "Non-Veg + Shellfish Allergy · Chennai (₹500 budget)",
-                  desc: "Blocks prawn/crab traps while allowing Biryani & Chicken dishes",
-                  badge: "NON-VEG",
-                  persona: {
-                    name: "Judge Demo (Non-Veg + Shellfish)",
-                    city: "Chennai",
-                    diet: "nonveg",
-                    allergens: ["shellfish"],
-                    budget: 500,
-                  },
-                },
-              ].map((item) => (
-                <button
-                  key={item.label}
-                  type="button"
-                  disabled={authBusy}
-                  onClick={() => handleJudgePersona(item.persona)}
-                  className="flex w-full items-center justify-between gap-3 rounded-2xl border border-indigo-100 bg-white p-4 text-left text-xs shadow-sm transition hover:border-indigo-500 hover:shadow-md"
-                >
-                  <div>
-                    <div className="mb-1 inline-block rounded-full bg-indigo-50 px-2.5 py-0.5 text-[10px] font-bold text-indigo-700">
-                      {item.badge}
-                    </div>
-                    <div className="text-sm font-bold text-slate-900">
-                      {item.label}
-                    </div>
-                    <div className="text-slate-500">{item.desc}</div>
-                  </div>
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-white">
-                    <Sparkles className="h-4 w-4" />
-                  </span>
-                </button>
-              ))}
-            </div>
-
-            {/* Login / Register Card */}
-            <div className="rounded-3xl border border-indigo-100 bg-white p-6 shadow-sm lg:col-span-6">
               <div className="mb-5 flex gap-2 rounded-xl bg-slate-100 p-1 text-xs">
                 <button
                   type="button"
-                  onClick={() => setAuthMode("login")}
+                  disabled={authBusy} onClick={() => { setAuthError(null); setPassword(""); setAuthMode("login"); }}
                   className={`flex-1 rounded-lg py-2 font-bold ${
                     authMode === "login"
                       ? "bg-indigo-600 text-white shadow-sm"
@@ -2916,7 +2683,7 @@ export default function HomePage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setAuthMode("register")}
+                  disabled={authBusy} onClick={() => { setAuthError(null); setPassword(""); setAuthMode("register"); }}
                   className={`flex-1 rounded-lg py-2 font-bold ${
                     authMode === "register"
                       ? "bg-indigo-600 text-white shadow-sm"
@@ -2930,11 +2697,11 @@ export default function HomePage() {
               <form onSubmit={handleLoginOrRegister} className="space-y-3 text-xs">
                 {authMode === "register" && (
                   <div>
-                    <label className="mb-1 block font-semibold text-slate-500">
+                    <label htmlFor="auth-regName" className="mb-1 block font-semibold text-slate-500">
                       Full Name
                     </label>
                     <input
-                      value={regName}
+                      id="auth-regName" value={regName}
                       onChange={(e) => setRegName(e.target.value)}
                       required
                       className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:border-indigo-600 focus:outline-none"
@@ -2943,12 +2710,12 @@ export default function HomePage() {
                 )}
 
                 <div>
-                  <label className="mb-1 block font-semibold text-slate-500">
+                  <label htmlFor="auth-email" className="mb-1 block font-semibold text-slate-500">
                     Email
                   </label>
                   <input
-                    type="email"
-                    value={email}
+                    type="email" autoComplete="email"
+                    id="auth-email" value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     required
                     className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:border-indigo-600 focus:outline-none"
@@ -2956,12 +2723,12 @@ export default function HomePage() {
                 </div>
 
                 <div>
-                  <label className="mb-1 block font-semibold text-slate-500">
+                  <label htmlFor="auth-password" className="mb-1 block font-semibold text-slate-500">
                     Password
                   </label>
                   <input
-                    type="password"
-                    value={password}
+                    type="password" autoComplete={authMode === "login" ? "current-password" : "new-password"} minLength={authMode === "register" ? 8 : 1} placeholder={authMode === "register" ? "At least 8 characters" : ""}
+                    id="auth-password" value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     required
                     className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:border-indigo-600 focus:outline-none"
@@ -2970,13 +2737,19 @@ export default function HomePage() {
 
                 {authMode === "register" && (
                   <>
+                    <label className="block font-semibold text-slate-600">
+                      Delivery address
+                      <input required autoComplete="street-address" value={regAddress} minLength={5} maxLength={250}
+                        placeholder="Building, street and area" onChange={(e) => setRegAddress(e.target.value)}
+                        className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900" />
+                    </label>
                     <div className="grid grid-cols-3 gap-2">
                       <div>
-                        <label className="mb-1 block font-semibold text-slate-500">
+                        <label htmlFor="auth-regCity" className="mb-1 block font-semibold text-slate-500">
                           City
                         </label>
                         <select
-                          value={regCity}
+                          id="auth-regCity" value={regCity}
                           onChange={(e) => setRegCity(e.target.value)}
                           className="w-full rounded-xl border border-slate-300 bg-white px-2 py-2 text-slate-900"
                         >
@@ -2988,11 +2761,11 @@ export default function HomePage() {
                         </select>
                       </div>
                       <div>
-                        <label className="mb-1 block font-semibold text-slate-500">
+                        <label htmlFor="auth-regDiet" className="mb-1 block font-semibold text-slate-500">
                           Diet
                         </label>
                         <select
-                          value={regDiet}
+                          id="auth-regDiet" value={regDiet}
                           onChange={(e) => setRegDiet(e.target.value)}
                           className="w-full rounded-xl border border-slate-300 bg-white px-2 py-2 text-slate-900"
                         >
@@ -3003,12 +2776,12 @@ export default function HomePage() {
                         </select>
                       </div>
                       <div>
-                        <label className="mb-1 block font-semibold text-slate-500">
+                        <label htmlFor="auth-regBudget" className="mb-1 block font-semibold text-slate-500">
                           Budget (₹)
                         </label>
                         <input
-                          type="number"
-                          value={regBudget}
+                          type="number" min={1} required
+                          id="auth-regBudget" value={regBudget}
                           onChange={(e) => setRegBudget(Number(e.target.value))}
                           className="w-full rounded-xl border border-slate-300 bg-white px-2 py-2 text-slate-900"
                         />
@@ -3049,7 +2822,7 @@ export default function HomePage() {
                 )}
 
                 {authError && (
-                  <div className="rounded-xl border border-rose-200 bg-rose-50 p-2.5 text-rose-700">
+                  <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-2.5 text-rose-700">
                     {authError}
                   </div>
                 )}
@@ -3063,13 +2836,13 @@ export default function HomePage() {
                     ? "Connecting..."
                     : authMode === "login"
                     ? "Sign In"
-                    : "Create Account & Launch Storefront"}
+                    : "Create account"}
                 </button>
               </form>
-            </div>
           </div>
+          <p className="mt-5 text-center text-xs text-slate-500">Demo service · Orders and deliveries are simulated.</p>
         </section>
-      </div>
+      </main>
     );
   }
 
@@ -3290,7 +3063,7 @@ export default function HomePage() {
               className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-100 px-3.5 py-1.5 font-semibold text-slate-700 hover:bg-slate-200"
             >
               <LogOut className="h-3.5 w-3.5" />
-              Switch User
+              Sign out
             </button>
             <button
               type="button"

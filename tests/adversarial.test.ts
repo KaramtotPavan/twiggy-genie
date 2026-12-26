@@ -281,26 +281,31 @@ describe("Round 2 Adversarial Security, False Confirmation & Isolation Suite", (
       });
       expect(staleAfterEdit.isError).toBe(true);
 
-      // Fresh preview + 2 separate explicit confirmations place cleanly
+      // Neither the prior chat nor an external preview can approve this edited cart.
       const prev2 = parseToolJson(await client.callTool({ name: "preview_order", arguments: {} }));
-      const turn2 = await orchestrateGenieChat({
-        conversationId: convId,
-        messages: [makeUserMsg("Yes, finalize high-value order")],
-        mcpBaseUrl: baseUrl,
-        token,
-        user,
-        participants: [],
-        cartItemCount: 1,
-        pendingConfirmation: {
-          id: String(prev2.confirmation_id),
-          totalAmount: Number(prev2.total_amount),
-          requiresHighValueConfirmation: true,
-          highValueSecondConfirmed: false,
-        },
-        usualOrders: [],
-        modelCandidatesOverride: [],
-      });
-      await turn2.text();
+      async function turn(text: string, id: string) {
+        const response = await orchestrateGenieChat({
+          conversationId: convId,
+          messages: [makeUserMsg(text)],
+          mcpBaseUrl: baseUrl, token, user, participants: [], cartItemCount: 1,
+          pendingConfirmation: {
+            id, totalAmount: Number(prev2.total_amount),
+            requiresHighValueConfirmation: true, highValueSecondConfirmed: false,
+          },
+          usualOrders: [], modelCandidatesOverride: [],
+        });
+        return response.text();
+      }
+      await turn("Yes, finalize high-value order", String(prev2.confirmation_id));
+      expect(await prisma.order.count({ where: { userId: user.id } })).toBe(0);
+      const previewText = await turn("Preview my cart", String(prev2.confirmation_id));
+      expect(previewText).toContain("Payable");
+      const id = JSON.parse(previewText.split("\n")
+        .find(line => line.startsWith("data: ") && line.includes('"tool-output-available"') &&
+          line.includes('"confirmation_id"'))!.slice(6)).output.confirmation_id;
+      await turn("yes", id);
+      expect(await prisma.order.count({ where: { userId: user.id } })).toBe(0);
+      await turn("Yes, finalize high-value order", id);
       expect(await prisma.order.count({ where: { userId: user.id } })).toBe(1);
     } finally {
       await transport.close();
@@ -366,7 +371,10 @@ describe("Round 2 Adversarial Security, False Confirmation & Isolation Suite", (
     const { share_code } = (await shareRes.json()) as { share_code: string };
     expect(share_code.length).toBeGreaterThanOrEqual(12);
 
-    const pubView = await (await fetch(`${baseUrl}/api/group-cart/${share_code}`)).json();
+    const shared = `${baseUrl}/api/group-cart/${share_code}`;
+    expect((await fetch(shared)).status).toBe(401);
+    const headers = { Authorization: `Bearer ${token}` };
+    const pubView = await (await fetch(shared, { headers })).json();
     expect(pubView.cart.is_public_group_view).toBe(true);
     expect(pubView.cart.loyalty.user_points).toBe(0);
     expect(pubView.cart.sustainability.delivery_instructions).toBeNull();
@@ -379,7 +387,7 @@ describe("Round 2 Adversarial Security, False Confirmation & Isolation Suite", (
     });
     const { share_code: newCode } = (await rotRes.json()) as { share_code: string };
     expect(newCode).not.toBe(share_code);
-    const oldFetch = await fetch(`${baseUrl}/api/group-cart/${share_code}`);
+    const oldFetch = await fetch(shared, { headers });
     expect(oldFetch.status).toBe(404);
   });
 

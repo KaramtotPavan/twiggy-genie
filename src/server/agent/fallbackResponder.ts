@@ -10,6 +10,8 @@ import type { ConversationMemoryState } from "./memoryManager";
 import type { Limits } from "./constraints";
 import {
   analyzeActionPolicy,
+  requestsCartAddition,
+  isDiscoveryTurn,
   isBudgetAuthorizeApprovalText,
   type ConversationPhase,
   buildDynamicFollowUps,
@@ -145,6 +147,24 @@ export async function runGuidedFallbackTurn(
     };
   }
 
+  // A short reply to a discovery question cannot authorize a different checkout.
+  if (memory.pendingClarification === "broaden_search" &&
+      /^(?:yes|yes please|sure|ok|show other dishes)[!. ]*$/i.test(lower)) {
+    const rest = { ...input, activeConstraints: undefined };
+    return runGuidedFallbackTurn({
+      ...rest, userText: "Show food under ₹" + user.budget,
+      memory: { ...memory, pendingClarification: null, activeConstraints: {} },
+    }, emitTool, pushText);
+  }
+
+  if (policy.explicitAffirmationToPlaceOrder && !input.pendingConfId && input.hasCartItems &&
+      !memory.pendingAction?.startsWith("authorize_budget:")) {
+    return clarify(
+      `No order placed. Please preview your ${input.pendingRequiresHighValue ? "high-value " : ""}cart in this chat and review the latest total before confirming.`,
+      ["Preview cart"]
+    );
+  }
+
   // 1b. Explicit user approval of pending budget authorization override
   if (
     memory.pendingAction?.startsWith("authorize_budget:") &&
@@ -239,6 +259,44 @@ export async function runGuidedFallbackTurn(
       suggestedFollowUps: ["What do you remember about my tastes?", "Suggest dinner"],
       memoryPatch,
     };
+  }
+
+  function clarify(text: string, suggestedFollowUps: string[]): FallbackTurnResult {
+    writeReply(text);
+    return {
+      assistantText: text, assistantParts: [{ type: "text", text }],
+      phase: "clarifying", suggestedFollowUps, memoryPatch: {},
+    };
+  }
+
+  const cap = Math.min(user.budget, input.limits?.max_total ?? user.budget);
+  if (/^(?:(?:hi|hello|hey)[, ]+)?(?:(?:can you |please )?(?:suggest|recommend|show|find)(?: me)?(?: some| a| any)?(?: good| nice)?(?: food| dishes| options| meal| something| anything| to eat)*|i(?: am|'m) hungry|i want to eat something|what can i eat)[?!. ]*$/i.test(lower)) {
+    return clarify(
+      isTe ? `₹${cap} లో తేలికగా, కారంగా లేదా కడుపునిండా ఏం తినాలనుకుంటున్నారు?`
+      : replyLang === "hi" ? `₹${cap} mein halka, teekha ya kuch pet bharne wala chahiye?`
+      : `What sounds good under ₹${cap} in ${user.city} — something light, something spicy, or a filling meal?`,
+      ["Something light", "Something spicy", "A filling meal"]
+    );
+  }
+
+  if (memory.pendingClarification === "broaden_search" && requestsCartAddition(lower) &&
+      /\b(first|second|third|fourth|it|that one)\b/i.test(lower)) {
+    return { ...clarify("There are no matching items in the last search. Which dish should I look for?", ["Show other dishes"]),
+      memoryPatch: { pendingClarification: "broaden_search" } };
+  }
+  if (latestTurnDishes.length && !requestsCartAddition(lower) &&
+      !/\\b(?:compare|remove|swap|replace|why|allerg|safe|cancel|change|quantity|make it)\\b/i.test(lower)) {
+    const ref = lower.match(/\\b(first|second|third|fourth|1st|2nd|3rd|4th)\\b(?: (?:one|option|dish))?/);
+    const idx = ref ? ["first","second","third","fourth","1st","2nd","3rd","4th"].indexOf(ref[1]) % 4 : -1;
+    if (idx >= 0) {
+      const dish = latestTurnDishes[idx];
+      if (!dish) return clarify("Which of the listed dishes did you mean?", ["Compare these"]);
+      const detail = [dish.restaurant_name, "₹" + dish.price,
+        dish.delivery_eta_minutes && dish.delivery_eta_minutes + " min",
+        dish.spice_level != null && "spice " + dish.spice_level + "/5"].filter(Boolean).join(" · ");
+      return clarify(`**${dish.name}** — ${detail}. Would you like to add it or compare the options? Say “Add the ${ref![1]} one” to select it.`,
+        ["Add the " + ref![1] + " one", "Compare these"]);
+    }
   }
 
   // 2. Incomplete sentences ("Mera", "Naku", "I want", "Actually") -> invite user to continue naturally
@@ -568,7 +626,7 @@ export async function runGuidedFallbackTurn(
       };
     }
 
-    if (policy.explicitDoNotOrder) {
+    if (policy.explicitDoNotOrder && !isDiscoveryTurn(lower)) {
       if (/\b(?:but\s+change|quantity\s+first|changed\s+my\s+mind|not\s+ready|maybe\s+later|never\s+mind)\b/i.test(lower)) {
         writeReply(
           /\bquantity\b/i.test(lower)
@@ -721,7 +779,7 @@ export async function runGuidedFallbackTurn(
     const prevMinPrice = prevPrices.length > 0 ? Math.min(...prevPrices) : user.budget;
     const wantCheaper = /\b(?:cheaper|more affordable|lower price|less expensive|reduce price)\b/i.test(lower);
     const targetCap = wantCheaper
-      ? Math.max(120, prevMinPrice - 1)
+      ? Math.max(1, prevMinPrice - 1)
       : typeof input.activeConstraints?.max_price === "number"
         ? input.activeConstraints.max_price
         : user.budget;
@@ -729,13 +787,14 @@ export async function runGuidedFallbackTurn(
     const wantMild = /\b(?:less spicy|milder|not spicy|no spice)\b/i.test(lower);
 
     const refinedArgs: Record<string, unknown> = {
+      ...input.activeConstraints,
+      max_total: cap,
       ...(prevCuisine ? { cuisine: prevCuisine } : {}),
       max_price: targetCap,
-      ...(keepSpicy ? { spice_level: "spicy" } : wantMild ? { spice_level: "mild" } : {}),
+      ...(wantMild ? { spice_level: "mild" } : keepSpicy ? { spice_level: "hot" } : {}),
     };
     const searchRes = await emitTool("search_restaurants", refinedArgs);
     const exact = (searchRes.parsed.exact_matches as Array<Record<string, unknown>>) ?? [];
-    const near = (searchRes.parsed.near_misses as Array<Record<string, unknown>>) ?? [];
     const recs: NluDishCandidate[] = [];
     for (const r of exact) {
       for (const d of (r.matching_dishes as Array<Record<string, unknown>>) ?? []) {
@@ -755,23 +814,13 @@ export async function runGuidedFallbackTurn(
     if (wantCheaper) {
       recs.sort((a, b) => a.price - b.price);
     }
-    const display =
-      recs.length > 0
-        ? recs.slice(0, 4)
-        : near.slice(0, 3).map((nm) => ({
-            dish_id: String(nm.dish_id),
-            name: String(nm.name),
-            restaurant_id: String(nm.restaurant_id ?? ""),
-            restaurant_name: String(nm.restaurant_name ?? ""),
-            price: Number(nm.price),
-            delivery_eta_minutes: Number(nm.delivery_eta_minutes ?? 30),
-            spice_level: Number(nm.spice_level ?? 2),
-            veg_type: String(nm.veg_type ?? "veg"),
-          }));
-
+    const display = recs.slice(0, 4);
+    if (!display.length) return clarify(
+      `I couldn't find a match for that change in ${user.city}. Would you like to try a different dish within ₹${cap}?`,
+      ["Something light", "Show spicy options"]);
     writeReply(
       display.length > 0
-        ? `Refined options${wantCheaper ? ` prioritizing lower price (<= ₹${targetCap})` : ""}${keepSpicy ? " while keeping it spicy" : ""}:\n` +
+        ? `Refined options${wantCheaper ? ` prioritizing lower price (<= ₹${targetCap})` : ""}${wantMild ? " with milder spice" : keepSpicy ? " while keeping it spicy" : ""}:\n` +
             display
               .map(
                 (d, i) =>
@@ -794,7 +843,8 @@ export async function runGuidedFallbackTurn(
   }
 
   // 9. Reuse existing intent classification for explicit ordering, search, tracking, cart, and cancel flows
-  const intent = classifyUserIntent(userText, {
+  const filling = /^(?:a |something )?filling(?: meal)?[.! ]*$/i.test(lower);
+  const intent = classifyUserIntent(filling ? "Show high protein food" : userText, {
     hasPendingConfirmation: input.hasPendingConfirmation,
     hasCartItems: input.hasCartItems,
     hasOrders: input.hasOrders,
@@ -822,9 +872,9 @@ export async function runGuidedFallbackTurn(
       intent.cleanQuery === "__PAGINATE__"
         ? { ...(input.activeConstraints ?? {}), ...(intent.args ?? {}) }
         : intent.args;
-    const searchRes = await emitTool("search_restaurants", searchArgs);
+    const searchRes = await emitTool("search_restaurants", { ...searchArgs, max_total: cap });
+    if (searchRes.isError) return clarify("I couldn't load the menu. Would you like to retry?", [userText]);
     const exact = (searchRes.parsed.exact_matches as Array<Record<string, unknown>>) ?? [];
-    const near = (searchRes.parsed.near_misses as Array<Record<string, unknown>>) ?? [];
 
     const recs: NluDishCandidate[] = [];
     const recDetails: Array<NluDishCandidate & { why?: string; totalInclGst?: number }> = [];
@@ -878,7 +928,7 @@ export async function runGuidedFallbackTurn(
         ? `${typoNote}Since you want something **light & gentle**, I prioritized steamed / low-oil dishes (avoiding deep-fried items) in **${user.city}** whose total with GST fits within **₹${user.budget}**:`
         : wantsComfortIntro
           ? `${typoNote}Here are warm, **comforting homestyle** dishes in **${user.city}** matching your dietary lock and GST-inclusive budget:`
-          : `${typoNote}Top safe matches in **${user.city}** within your **₹${user.budget}** GST-inclusive cap and **${user.diet.toUpperCase()}** rules:`;
+          : `${typoNote}Here are **${user.diet.toUpperCase()}** options in **${user.city}** within **₹${cap}** including fees:`;
 
       const list = topDetails
         .map(
@@ -891,7 +941,7 @@ export async function runGuidedFallbackTurn(
       writeReply(
         isTe
           ? `**${user.city}** లో మీ నియమాలకు సరిపోయే వంటకాలు ఇవిగో:\n${list}\n\nకార్ట్‌కి చేర్చడానికి **"ఆర్డర్ 1"** అనండి, లేదా పోల్చండి!`
-          : `${introLine}\n${list}\n\nTap **+ Add** on any card below, ask **Which is lightest / cheapest?**, or tell me how to refine this!`,
+          : `${introLine}\n${list}\n\nWould you like to compare these or narrow the search?`,
         false
       );
       return {
@@ -908,40 +958,17 @@ export async function runGuidedFallbackTurn(
       };
     }
 
-    if (near.length > 0) {
-      const topNear: NluDishCandidate[] = near.slice(0, 3).map((n) => ({
-        dish_id: String(n.dish_id),
-        name: String(n.name),
-        restaurant_id: String(n.restaurant_id),
-        restaurant_name: String(n.restaurant_name),
-        price: Number(n.price),
-        delivery_eta_minutes: Number(n.delivery_eta_minutes ?? 35),
-        spice_level: Number(n.spice_level ?? 2),
-        isNearMiss: true,
-      }));
-      const nearTypoInfo = correctTypos(userText);
-      const nearTypoNote =
-        nearTypoInfo.corrections.length > 0
-          ? `(Matched ${nearTypoInfo.corrections
-              .map(([orig, fix]) => `**${fix}** from *"${orig}"*`)
-              .join(", ")}) `
-          : "";
-      const nearText = near
-        .slice(0, 3)
-        .map((n, i) => `${i + 1}. **${n.name}** at **${n.restaurant_name}** — ₹${n.price} (${n.constraint_diff})`)
-        .join("\n");
-      writeReply(
-        `${nearTypoNote}No single dish matched every strict constraint simultaneously in **${user.city}** under your **₹${user.budget}** cap, without relaxing your **${user.diet.toUpperCase()}** / allergen safeguards. Closest safe alternatives:\n${nearText}\n\nShould we try one of these, or loosen your budget/city?`,
-        false
-      );
-      return {
-        assistantText: emittedTexts.join(""),
-        assistantParts: [{ type: "text", text: emittedTexts.join("") }],
-        phase: "recommended",
-        suggestedFollowUps: buildDynamicFollowUps("recommended", replyLang),
-        memoryPatch: { recommendedDishes: topNear },
-      };
-    }
+    const target = searchArgs.query || searchArgs.cuisine || "a dish";
+    return {
+      ...clarify(`I couldn't find ${target} in ${user.city} matching your filters within ₹${cap}. Would you like to browse other dishes with the same budget and dietary restrictions?`,
+        ["Show other dishes", "Try a different cuisine"]),
+      memoryPatch: { recommendedDishes: [], activeConstraints: {}, pendingClarification: "broaden_search" },
+    };
+  }
+
+  if (intent.kind === "SELECT_DISH" && (!requestsCartAddition(lower) || policy.isHypotheticalOrQuestionAboutAction || policy.explicitDoNotOrder)) {
+    return clarify(`**${intent.dish.name}** costs ₹${intent.dish.price} before fees. Would you like to add it to the cart?`,
+      ["Add " + intent.dish.name, "Compare these"]);
   }
 
   // Handle explicit select/confirm/cancel/track/cart/open-restaurants cleanly via tools

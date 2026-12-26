@@ -9,7 +9,7 @@
 npm run build
 npx tsx scripts/start-live.ts
 ```
-Open **`http://localhost:3000`** in a browser. Click **`Aarav Sharma (Veg + Peanut)`** or sign in with `aarav@twiggy.in` / `twiggy123`.
+Open **`http://localhost:3000`** in a browser. Sign in or choose **Create Account**. Use a fictional Bengaluru address, a ₹350 budget, vegetarian diet and a peanut allergy.
 
 ---
 
@@ -36,7 +36,7 @@ Switch to the **Genie AI** tab:
 
 ## Demo Act 3: Flagship `+30 Bonus` — Multi-Party Safe Group Ordering
 1. Click **`Share Group Link`** in the right Cart sidebar -> click **`Open Friend Tab`** (`/group/<shareCode>`).
-2. Notice the guest tab exposes **zero host PII** (no host loyalty balance, email, private address, or host budget).
+2. Sign in with a second account in a private window. Notice the guest tab exposes **zero host PII** (no host loyalty balance, email, private address, or host budget).
 3. Join as guest **`Ananya`** with diet **`Jain`** and allergen **`dairy`**.
 4. **Observe Real-Time SSE Magic**:
    - Effective lock immediately tightens on BOTH tabs to **`JAIN` · `no-dairy` · `no-peanut`**.

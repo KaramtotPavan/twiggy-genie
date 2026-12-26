@@ -6,7 +6,7 @@
 
 The Blueprint generates JWT_SECRET internally and connects to the private database. The public service uses scripts/host.ts to handle the web app, chat, API, events and MCP on one port. Keep NEXT_PUBLIC_API_URL unset. Auto-deploy is off. Manually deploy the latest commit for subsequent updates. The first start uses Prisma db push without automatic data-loss acceptance and seeds the official catalogue only on an empty database. Existing catalogue counts are checked on restart. Review schema changes and back up data before upgrading. Do not run evaluation suites on the hosted database.
 
-Use the public URL for the website. Append /api/health for service readiness, /api/eval/token for test profiles and /mcp for Streamable HTTP. Use a single instance for process-local MCP sessions and timers. Use disposable profiles and simulated orders. Choose a one-click evaluation profile or register. The local shared demo account is disabled on the hosted instance.
+Use the public URL for the website. Append /api/health for service readiness, /api/eval/token for test profiles and /mcp for Streamable HTTP. Use a single instance for process-local MCP sessions and timers. Use disposable profiles and simulated orders. Register or sign in to use the web app. Use evaluation tokens separately for API and MCP tests. The local shared demo account is disabled on the hosted instance.
 
 For live AI add GOOGLE_GENERATIVE_AI_API_KEY or OPENAI_API_KEY privately to the web service environment and redeploy. Set GEMINI_MODEL or OPENAI_MODEL to a supported tool-calling model on your account. Set provider spending limits before exposing a paid model. The default is guided mode. Confirm that a real chat turn runs on the provider.
 

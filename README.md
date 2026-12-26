@@ -10,14 +10,14 @@ The official catalogue contains **120 restaurants and 3,000 dishes** across Beng
 
 ## Try the demo
 
-1. Open the [web app](https://twiggy-genie-nine-peach.vercel.app/) and select **Recommended Demo** for a vegetarian profile with a peanut allergy in Bengaluru.
+1. Open the [web app](https://twiggy-genie-nine-peach.vercel.app/) and sign in or choose **Create Account**. For testing, use a fictional delivery address in Bengaluru, select vegetarian, set a ₹350 budget and check peanut.
 2. Open **Genie AI** and ask “Show me spicy vegetarian options under ₹300 with no peanuts.” Inspect the suggestions, tool calls and cart.
 3. Choose a suitable result and ask “Add the first one.” Try “Make it two” to check how the total changes against the budget.
 4. Ask to preview the order. Review the items, fees and total. Say “yes” only if you want to place a simulated order, then open **Orders** to track it.
 
 **Hosted mode** — The demo currently runs the deterministic guided engine. Live model streaming requires a provider key on Render. The [status endpoint](https://twiggy-genie-nine-peach.vercel.app/api/chat/status) reports the active configuration.
 
-The free Render service can sleep when idle. If the first demo login returns a gateway error, wait for [API health](https://twiggy-genie-ofxv.onrender.com/api/health) to report `ok`, then retry sign-in. Check order history before retrying any interrupted checkout.
+The free Render service can sleep when idle. If the first sign-in returns a gateway error, wait for [API health](https://twiggy-genie-ofxv.onrender.com/api/health) to report `ok`, then retry sign-in. Check order history before retrying any interrupted checkout.
 
 ## Connect an MCP client
 
@@ -28,7 +28,7 @@ The free Render service can sleep when idle. If the first demo login returns a g
 | Fresh test identity | `POST https://twiggy-genie-ofxv.onrender.com/api/eval/token` |
 | Request header | `Authorization: Bearer <token>` |
 
-Each token request creates a new user. Keep the same token throughout a scenario so the cart, preview and order belong to the same user. Supported diets are `veg`, `jain`, `eggetarian` and `nonveg`.
+The evaluation endpoint is for automated tests and external MCP clients. Each token request creates a new isolated test user. Keep the same token throughout a scenario so the cart, preview and order belong to the same user. Supported diets are `veg`, `jain`, `eggetarian` and `nonveg`.
 
 ### PowerShell
 
@@ -82,7 +82,7 @@ flowchart TD
 - **Budget** — The total includes GST and delivery. A budget increase requires approval for the amount and scope.
 - **Checkout** — `preview_order` issues a short-lived `confirmation_id` for the user and cart version. After an edit, preview again. `place_order` rejects missing, expired, stale or reused confirmations. Totals above ₹2,000 require separate high-value approval.
 - **Untrusted data** — Restaurant descriptions are treated as data. Text filtering and server-side authorization limit what injected instructions can do.
-- **Conversation** — Genie supports follow-up edits, English, Hinglish and Telugu, voice controls, preference memory and time-of-day suggestions. Shared carts and order updates use server-sent events.
+- **Conversation** — Genie supports follow-up edits, English, Hinglish and Telugu, voice controls, preference memory and time-of-day suggestions. Invitees sign in before joining shared carts. Order updates use server-sent events.
 
 ## Evaluation results
 
@@ -118,7 +118,7 @@ npm run build
 npm run live
 ```
 
-Open [localhost:3000](http://localhost:3000) and check [API health](http://localhost:4000/api/health). Use a demo profile or create an account.
+Open [localhost:3000](http://localhost:3000) and check [API health](http://localhost:4000/api/health). Create an account or sign in. The browser no longer generates evaluator accounts. Signing out clears the current tab’s session.
 
 ### Reproduce the checks
 

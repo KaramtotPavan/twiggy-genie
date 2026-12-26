@@ -13,7 +13,7 @@ Mints an isolated evaluation user in PostgreSQL and returns a signed JWT (`aud: 
 - **Response (`200`)**: `{ token, masked_token, scopes, audience, expires_in, user }`
 
 ### `POST /api/auth/register` & `POST /api/auth/login` *(Rate-limited)*
-Standard bcrypt + JWT user registration (`201`) and login (`200`).
+Registration (`201`) requires a name, email, password of at least eight characters and delivery address of at least five characters. Login (`200`) requires email and password. Use the returned token as a bearer credential. The separate evaluator contract is unchanged.
 
 ### `GET /api/profile` & `PATCH /api/profile` *(Bearer Auth)*
 Reads or updates user `name`, `city`, `address`, `lat`, `lng`, `diet`, `allergens`, and `budget`.
@@ -48,12 +48,15 @@ Increments `User.tokenVersion` to immediately invalidate all prior JWTs across R
 - **`POST /api/meal-plan` & `POST /api/cart/meal-plan`** *(Bearer Auth)*: Deterministic multi-dish optimization (`guest_count`, `max_budget`, `cuisine`, `nutrition_goal`, `max_eta_minutes`) and safe cart application within budget.
 
 ### Shared Group Ordering (`/api/group-cart/*`)
+
+Open an invite after signing in. Each member uses their own bearer token. The server derives the participant label from the authenticated account and invite. Members can tighten their profile restrictions when joining. Only the host can check out the shared cart.
+
 - **`POST /api/group-cart/share`** *(Bearer Auth)*: Creates/returns a 16-char CSPRNG `share_code`.
 - **`POST /api/group-cart/rotate`** *(Bearer Auth)*: Generates a fresh `share_code`, immediately invalidating previous links.
 - **`DELETE /api/group-cart/share`** *(Bearer Auth)*: Revokes active group invite link (`shareCode = null`).
-- **`GET /api/group-cart/:shareCode`** *(Public Rate-Limited)*: Returns privacy-sanitized shared cart (host loyalty balance, host budget ceiling, email, and delivery instructions are stripped/masked).
-- **`POST /api/group-cart/:shareCode/join`** *(Public Rate-Limited)*: Adds guest `{ guestName, diet, allergens, budget? }`, tightens safety envelope, retroactively flags conflicting items (`GROUP_RETROACTIVE_CONFLICT`), invalidates pending confirmations, and broadcasts SSE events.
-- **`POST /api/group-cart/:shareCode/items`** *(Public Rate-Limited)*: Adds safe guest item subject to strictest group safety lock, host budget ceiling, and guest's personal `budget` cap (`GUEST_BUDGET_EXCEEDED`).
+- **`GET /api/group-cart/:shareCode`** *(Bearer auth and rate limit)*: Returns privacy-sanitized shared cart (host loyalty balance, host budget ceiling, email, and delivery instructions are stripped/masked).
+- **`POST /api/group-cart/:shareCode/join`** *(Bearer auth and rate limit)*: Adds guest `{ guestName, diet, allergens, budget? }`, tightens safety envelope, retroactively flags conflicting items (`GROUP_RETROACTIVE_CONFLICT`), invalidates pending confirmations, and broadcasts SSE events.
+- **`POST /api/group-cart/:shareCode/items`** *(Bearer auth and rate limit)*: Adds safe guest item subject to strictest group safety lock, host budget ceiling, and guest's personal `budget` cap (`GUEST_BUDGET_EXCEEDED`).
 
 ---
 

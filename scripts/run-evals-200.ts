@@ -445,9 +445,12 @@ async function main() {
           headers: { Authorization: `Bearer ${token}` },
         });
         const { share_code } = (await shareRes.json()) as { share_code: string };
+        const { token: guestToken } = await mintToken(baseUrl, {
+          diet: "jain", allergens: ["dairy"], city: "Bengaluru", budget: 400,
+        });
         const joinRes = await fetch(`${baseUrl}/api/group-cart/${share_code}/join`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${guestToken}` },
           body: JSON.stringify({
             guestName: `Guest_${i}`,
             diet: "jain",

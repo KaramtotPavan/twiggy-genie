@@ -62,11 +62,7 @@ export function analyzeActionPolicy(rawText: string): ConversationPolicyAnalysis
   const explicitAffirmationToPlaceOrder =
     !explicitDoNotOrder &&
     !isHypotheticalOrQuestionAboutAction &&
-    (PLACE_ORDER_AFFIRMATIVE_RE.test(text) ||
-      confirmSpending(text) ||
-      /\b(?:yes,?\s*(?:please\s*)?(?:confirm|place)|confirm\s+spending|finalize\s+high[- ]?value|place\s+(?:the\s+|my\s+)?order\s+now)\b/i.test(
-        text
-      ));
+    (PLACE_ORDER_AFFIRMATIVE_RE.test(text) || confirmSpending(text));
 
   const explicitCancelCommand =
     !explicitDoNotOrder &&
@@ -146,4 +142,14 @@ export function buildDynamicFollowUps(
     default:
       return ["I don't know what to eat today", "Track my order"];
   }
+}
+
+// Browsing must stay read-only even if the model proposes a cart tool.
+export function isDiscoveryTurn(text: string) {
+  return /\b(?:suggest|recommend|compare|browse|find|show|search|explain|describe|tell me about|how much|what about|which|what is|is it|is the|do you have|dikhao|batao)\b|చూపించు|दिखाओ/i.test(text);
+}
+
+export function requestsCartAddition(text: string) {
+  return !isDiscoveryTurn(text) &&
+    /\b(?:add|put|select|choose|pick|go with|i['’]?ll take|order|reorder|repeat|swap|replace|dalo|daalo|karo)\b|ఆర్డర్|చేర్చు|डालो|ऑर्डर/iu.test(text);
 }

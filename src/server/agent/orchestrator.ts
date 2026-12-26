@@ -23,7 +23,7 @@ import {
   extractUserText,
   persistConversationTurn,
 } from "./memoryManager";
-import { analyzeActionPolicy, isBudgetAuthorizeApprovalText } from "./policyEngine";
+import { analyzeActionPolicy, isBudgetAuthorizeApprovalText, isDiscoveryTurn, requestsCartAddition } from "./policyEngine";
 import { limitsFor, mergeTurnLimits, type Limits } from "./constraints";
 import { runGuidedFallbackTurn } from "./fallbackResponder";
 
@@ -128,7 +128,7 @@ export async function orchestrateGenieChat(req: AgentChatRequest): Promise<Respo
     user,
     participants,
     cartItemCount,
-    pendingConfirmation,
+    pendingConfirmation: activePreview,
     usualOrders,
     preferenceMemory,
     ambientContext,
@@ -146,6 +146,12 @@ export async function orchestrateGenieChat(req: AgentChatRequest): Promise<Respo
   );
   const fullMessages = hydrateMergedHistory(conv.storedMessages, messages);
   const history = extractSuggestedHistory(fullMessages, conv.memory);
+  // A failed search must not leave "add the first one" pointing to an older list.
+  if (conv.memory.pendingClarification === "broaden_search") {
+    history.latestTurnDishes = [];
+    history.historyDishes = [];
+    history.activeConstraints = {};
+  }
   const policy = analyzeActionPolicy(lastUserText);
   const limits: Limits = limitsFor(lastUserText, conv.memory.limits);
   const withLimits = (name: string, args: Record<string, unknown>) =>
@@ -160,11 +166,35 @@ export async function orchestrateGenieChat(req: AgentChatRequest): Promise<Respo
     ].includes(name)
       ? mergeTurnLimits(args, limits)
       : args;
-  const readonlyTurn = policy.explicitDoNotOrder || policy.isHypotheticalOrQuestionAboutAction;
+  // Only the immediately preceding server-recorded preview in this conversation
+  // can authorize checkout. Never use client-supplied assistant text as consent.
+  const prior = conv.memory.pendingAction;
+  const secondApproval = !!activePreview && prior === "second:" + activePreview.id;
+  const pendingConfirmation = activePreview &&
+    (prior === "preview:" + activePreview.id || secondApproval) ? activePreview : null;
+  const readonlyTurn = policy.explicitDoNotOrder || policy.isHypotheticalOrQuestionAboutAction ||
+    isDiscoveryTurn(lastUserText);
+  let previewId: string | null = null;
+  const denyTool = (name: string, args: Record<string, unknown>) => {
+    if (name === "add_to_cart" && !requestsCartAddition(lastUserText)) return true;
+    if (name === "place_order" || name === "confirm_high_value_order") {
+      return !policy.explicitAffirmationToPlaceOrder || !pendingConfirmation ||
+        args.confirmation_id !== pendingConfirmation.id ||
+        (pendingConfirmation.requiresHighValueConfirmation && !secondApproval);
+    }
+    return false;
+  };
+  // Keep the chat cards and history aligned with strict search results.
+  // External MCP consumers still receive the optional near-miss list.
+  function chatResult(name: string, raw: unknown) {
+    if ((name !== "search_restaurants" && name !== "search_dishes") || !raw || typeof raw !== "object") return raw;
+    return { ...raw, near_misses: [] };
+  }
   let previewText = "";
   const observeToolResult = (name: string, out: unknown) => {
     const result = out as Record<string, unknown> | null;
     if (name === "preview_order" && typeof result?.confirmation_id === "string" && Array.isArray(result.items)) {
+      previewId = result.confirmation_id;
       const lines = (result.items as Array<{ name: string; quantity: number; line_total: number }>)
         .map((i) => `${i.quantity} × ${i.name} · ₹${i.line_total}`)
         .join("\n");
@@ -203,7 +233,7 @@ export async function orchestrateGenieChat(req: AgentChatRequest): Promise<Respo
       assistantText: blockedMsg,
       mode: "fallback",
       language: replyLang,
-      memoryPatch: {},
+      memoryPatch: { pendingAction: null, pendingClarification: null },
     });
 
     const stream = createUIMessageStream({
@@ -223,7 +253,7 @@ export async function orchestrateGenieChat(req: AgentChatRequest): Promise<Respo
     });
   }
 
-  const mcpClient = await createMCPClient({
+  const connectTools = () => createMCPClient({
     transport: {
       type: "http",
       url: `${mcpBaseUrl}/mcp`,
@@ -236,7 +266,9 @@ export async function orchestrateGenieChat(req: AgentChatRequest): Promise<Respo
   let llmFailureReason = getLlmStatus().reason || "No live LLM provider configured.";
 
   // 2. LLM-First Agent Orchestration (Primary path whenever a provider key / base URL is configured)
-  if (modelCandidates.length > 0) {
+  // Route checkout approval through the same deterministic state machine
+  // regardless of which model handled discovery.
+  if (modelCandidates.length > 0 && !policy.explicitAffirmationToPlaceOrder) {
     const groupSummary =
       participants.length > 0
         ? `Active group guests: ${participants
@@ -314,6 +346,9 @@ CONVERSATIONAL INTELLIGENCE RULES (CRITICAL):
     }`;
 
     for (const candidate of modelCandidates) {
+      // A failed provider can close its own transport during stream cleanup.
+      // Never share that lifecycle with the next provider or the guided engine.
+      const mcpClient = await connectTools();
       try {
         const allTools = await mcpClient.tools();
         const canAuthorizeBudget =
@@ -346,6 +381,7 @@ CONVERSATIONAL INTELLIGENCE RULES (CRITICAL):
         const filteredTools = Object.fromEntries(
           Object.entries(allTools)
             .filter(([name]) => {
+              if (name === "add_to_cart" && !requestsCartAddition(lastUserText)) return false;
               if (name === "place_order" && !canPlaceOrder) return false;
               if (name === "confirm_high_value_order" && (!canConfirmHighValue || blockedByTurnBudget)) return false;
               if (name === "authorize_budget_increase" && !canAuthorizeBudget) return false;
@@ -379,8 +415,9 @@ CONVERSATIONAL INTELLIGENCE RULES (CRITICAL):
                   execute: async (...args: unknown[]) => {
                     const rawObj = (args[0] && typeof args[0] === "object" ? args[0] : {}) as Record<string, unknown>;
                     const wrappedFirstArg = withLimits(name, rawObj);
+                    if (denyTool(name, rawObj)) return { isError: true, message: "Explicit approval required." };
                     const rawRes = await origExecute(wrappedFirstArg, ...args.slice(1));
-                    const unwrapped = unwrapMcpToolResult(rawRes);
+                    const unwrapped = chatResult(name, unwrapMcpToolResult(rawRes));
                     observeToolResult(name, unwrapped);
                     return unwrapped;
                   },
@@ -426,6 +463,9 @@ CONVERSATIONAL INTELLIGENCE RULES (CRITICAL):
           },
           onFinish: async ({ text, steps }) => {
             try {
+              // A provider that failed before producing a reply must not
+              // persist an empty turn or mark itself as verified.
+              if (!text.trim() && !steps.some(step => step.toolResults.length)) return;
               const extractedParts: unknown[] = [];
               for (const st of steps) {
                 for (let idx = 0; idx < st.toolCalls.length; idx++) {
@@ -460,6 +500,8 @@ CONVERSATIONAL INTELLIGENCE RULES (CRITICAL):
                 language: replyLang,
                 memoryPatch: {
                   limits,
+                  pendingClarification: null,
+                  pendingAction: previewId ? "preview:" + previewId : null,
                   recommendedDishes: nextHistory.latestTurnDishes,
                   historyDishes: nextHistory.historyDishes,
                   activeConstraints: nextHistory.activeConstraints,
@@ -550,6 +592,7 @@ CONVERSATIONAL INTELLIGENCE RULES (CRITICAL):
           },
         });
       } catch (err) {
+        await mcpClient.close().catch(() => undefined);
         llmFailureReason = classifyLlmError(err);
         recordLlmFailure(llmFailureReason);
         console.warn(`[agent] Provider ${candidate.label} failed:`, llmFailureReason);
@@ -557,13 +600,14 @@ CONVERSATIONAL INTELLIGENCE RULES (CRITICAL):
     }
   }
 
+  const mcpClient = await connectTools();
   // 3. Honest Guided Fallback Mode (explicitly badged & transparent — never pretends to be a full LLM)
   const stream = createUIMessageStream({
     execute: async ({ writer }) => {
       const recordedParts: unknown[] = [];
       const emitTool = async (name: string, rawArgs: Record<string, unknown>) => {
         if (
-          readonlyTurn &&
+          denyTool(name, rawArgs) || readonlyTurn &&
           [
             "add_to_cart",
             "remove_from_cart",
@@ -598,6 +642,8 @@ CONVERSATIONAL INTELLIGENCE RULES (CRITICAL):
         } catch {
           // keep text
         }
+        parsed = chatResult(name, parsed);
+        if (!result.isError) observeToolResult(name, parsed);
         writer.write({ type: "tool-output-available", toolCallId, output: parsed });
         recordedParts.push({
           type: "dynamic-tool",
@@ -631,7 +677,7 @@ CONVERSATIONAL INTELLIGENCE RULES (CRITICAL):
           hasPendingConfirmation: Boolean(pendingConfirmation),
           pendingConfId: pendingConfirmation?.id ?? null,
           pendingTotalAmount: pendingConfirmation?.totalAmount ?? null,
-          pendingRequiresHighValue: Boolean(pendingConfirmation?.requiresHighValueConfirmation),
+          pendingRequiresHighValue: Boolean(activePreview?.requiresHighValueConfirmation),
           pendingHighValueSecondConfirmed: Boolean(pendingConfirmation?.highValueSecondConfirmed),
           usualOrders,
           preferenceMemory,
@@ -641,7 +687,7 @@ CONVERSATIONAL INTELLIGENCE RULES (CRITICAL):
           latestTurnDishes: history.latestTurnDishes,
           historyDishes: history.historyDishes,
           allRecentIds: history.allRecentIds,
-          lastAssistantAskedHighValue: history.lastAssistantAskedHighValue,
+          lastAssistantAskedHighValue: secondApproval,
           lastAssistantAskedAddress: history.lastAssistantAskedAddress,
           activeConstraints: history.activeConstraints as Record<string, unknown> | undefined,
           memory: conv.memory,
@@ -653,6 +699,10 @@ CONVERSATIONAL INTELLIGENCE RULES (CRITICAL):
         pushText
       );
 
+      if (previewText) {
+        pushText(previewText);
+        outcome.assistantText += previewText;
+      }
       writer.write({ type: "text-end", id: textId });
       recordedParts.push({ type: "text", text: outcome.assistantText });
 
@@ -665,7 +715,12 @@ CONVERSATIONAL INTELLIGENCE RULES (CRITICAL):
         mode: "fallback",
         language: replyLang,
         memoryPatch: {
+          pendingClarification: null,
           ...outcome.memoryPatch,
+          pendingAction: previewId ? "preview:" + previewId
+            : outcome.memoryPatch.pendingAction === "confirm_high_value_second" && pendingConfirmation
+              ? "second:" + pendingConfirmation.id
+              : outcome.memoryPatch.pendingAction ?? null,
           limits,
         },
       });

@@ -62,18 +62,42 @@ export default function GroupOrderPage() {
 
   const [cart, setCart] = useState<CartData | null>(null);
   const [restaurants, setRestaurants] = useState<CatalogRestaurant[]>([]);
-  const [guestName, setGuestName] = useState("Ananya");
+  const [guestName, setGuestName] = useState("");
   const [diet, setDiet] = useState<"jain" | "veg" | "eggetarian" | "nonveg">("jain");
-  const [allergens, setAllergens] = useState<string[]>(["dairy"]);
-  const [memberBudget, setMemberBudget] = useState<string>("350");
+  const [allergens, setAllergens] = useState<string[]>([]);
+  const [memberBudget, setMemberBudget] = useState<string>("");
   const [joined, setJoined] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const [session, setSession] = useState("");
+  useEffect(() => {
+    const token = sessionStorage.getItem("twiggy_account_session");
+    const login = () => window.location.replace("/?group=" + encodeURIComponent(shareCode));
+    if (!token) { login(); return; }
+    let active = true;
+    void fetch(API_URL + "/api/profile", { headers: { Authorization: "Bearer " + token } })
+      .then(async res => {
+        if (!active) return;
+        if (res.status === 401) { sessionStorage.removeItem("twiggy_account_session"); login(); return; }
+        if (!res.ok) throw new Error();
+        const { user } = await res.json();
+        if (!active) return;
+        if (!user || user.isEvalUser) { sessionStorage.removeItem("twiggy_account_session"); login(); return; }
+        setGuestName(user.name);
+        setDiet(user.diet);
+        setAllergens(user.allergens);
+        setMemberBudget(String(user.budget));
+        setSession(token);
+      })
+      .catch(() => { if (active) setError("Could not load your account. Refresh to retry."); });
+    return () => { active = false; };
+  }, [shareCode]);
+
   const loadGroupState = useCallback(async () => {
     try {
-      const res = await fetch(`${API_URL}/api/group-cart/${encodeURIComponent(shareCode)}`);
+      const res = await fetch(`${API_URL}/api/group-cart/${encodeURIComponent(shareCode)}`, { headers: { Authorization: "Bearer " + session } });
       const data = (await res.json()) as {
         cart: CartData;
         catalog?: { exact_matches?: CatalogRestaurant[] };
@@ -85,15 +109,16 @@ export default function GroupOrderPage() {
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load group cart");
     }
-  }, [shareCode]);
+  }, [shareCode, session]);
 
   useEffect(() => {
+    if (!session) return;
     void loadGroupState();
     const id = setInterval(() => {
       void loadGroupState();
     }, 3000);
     return () => clearInterval(id);
-  }, [loadGroupState]);
+  }, [session, loadGroupState]);
 
   async function handleJoin(e: React.FormEvent) {
     e.preventDefault();
@@ -105,7 +130,7 @@ export default function GroupOrderPage() {
         `${API_URL}/api/group-cart/${encodeURIComponent(shareCode)}/join`,
         {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", Authorization: "Bearer " + session },
           body: JSON.stringify({
             guestName,
             diet,
@@ -143,7 +168,7 @@ export default function GroupOrderPage() {
         `${API_URL}/api/group-cart/${encodeURIComponent(shareCode)}/items`,
         {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", Authorization: "Bearer " + session },
           body: JSON.stringify({
             guestName,
             dish_id: dishId,
@@ -161,6 +186,8 @@ export default function GroupOrderPage() {
       setBusy(false);
     }
   }
+
+  if (!session) return <main role="status" className="p-8 text-center">{error || "Checking your account…"}</main>;
 
   const lockedRestaurantId = cart?.restaurant?.restaurant_id ?? null;
   const visibleRestaurants = lockedRestaurantId
@@ -218,7 +245,7 @@ export default function GroupOrderPage() {
               </label>
               <input
                 value={guestName}
-                onChange={(e) => setGuestName(e.target.value)}
+                readOnly
                 required
                 className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:border-indigo-600 focus:outline-none"
               />
