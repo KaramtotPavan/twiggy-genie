@@ -1,85 +1,141 @@
-# Twiggy Genie — AI-Native Zero-Trust MCP Food Ordering Platform
+# Twiggy Genie
 
-**Twiggy Genie** is an AI-native Indian food ordering platform engineered for the **India AI Open (Round 2 — AI Engineer Challenge)**. Both external MCP hosts (Claude Desktop, Cursor, MCP Inspector, headless automated evaluators) and Twiggy's own **Genie** conversational AI web app connect to the **exact same authenticated Streamable HTTP `/mcp` server** backed by deterministic PostgreSQL/Prisma guardrails.
+**India AI Open · Round 2 · AI Engineer**
 
----
+[Open the live app](https://twiggy-genie-nine-peach.vercel.app/) · [API health](https://twiggy-genie-ofxv.onrender.com/api/health) · [Chat engine status](https://twiggy-genie-nine-peach.vercel.app/api/chat/status) · [GitHub Actions](https://github.com/KaramtotPavan/twiggy-genie/actions/workflows/ci.yml)
 
-## Architecture Highlights
+Order food from Genie or an external MCP client. Both use the same authenticated ordering tools. The commerce service checks diet, allergens and budget when items enter the cart and verifies approval at checkout.
 
-```mermaid
-flowchart LR
-  Clients["External MCP Clients (Claude / Cursor / Evaluator)"] -->|Streamable HTTP + Bearer JWT| MCP["/mcp Express 4 + MCP SDK Server (:4000)"]
-  Web["Twiggy Genie Next.js 15 App (:3000)"] -->|"/api/chat via @ai-sdk/mcp"| MCP
-  Web -->|"REST + SSE (/api/events)"| API["Express 4 Commerce API (:4000)"]
-  MCP --> Guardrails["Zero-Trust Commerce & Guardrail Layer"]
-  API --> Guardrails
-  Guardrails -->|Prisma Transactions| DB[("PostgreSQL / Embedded PGlite")]
-```
+The official catalogue contains **120 restaurants and 3,000 dishes** across Bengaluru, Chennai, Delhi, Hyderabad, Mumbai and Pune. Orders and rider movement are simulated.
 
-### What Makes Round 2 Production-Hardened
-- **18 Typed MCP Tools with `outputSchema` & `structuredContent`**: All 8 mandatory tools (`search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`, `track_order`, `cancel_order`) plus 10 specialized tools (`search_dishes`, `compare_options`, `validate_dietary_constraints`, `remove_from_cart`, `update_quantity`, `get_order_history`, `optimize_meal`, `create_support_ticket`, `authorize_budget_increase`, `confirm_high_value_order`).
-- **Zero-Bypass Budget Firewall**: Removed automatic `allow_budget_override: true` bypass flags across MCP (`add_to_cart`, `update_quantity`), REST (`POST /api/cart/meal-plan`), Genie fallbacks, and frontend actions. Exceeding budget returns the GST-and-delivery-inclusive total, suggests safe within-budget alternatives, and requires an explicit amount- and scope-bound authorization (`authorize_budget_increase` / `POST /api/cart/authorize-budget`).
-- **Two-Stage High-Value Checkout (> ₹2,000)**: Orders above ₹2,000 require both `preview_order` and a separate trusted approval (`confirm_high_value_order` / `POST /api/orders/confirm-high-value`) bound to exact `confirmation_id`, `totalAmount`, and `cartVersion`. An AI-generated `confirm_high_value: true` boolean alone cannot bypass the server check.
-- **False-Confirmation Shield & Discussion-vs-Action Separation**: Policy engine, NLU, and turn-gated tool exposure ensure phrases such as *"I'm not ready to confirm"*, *"Can you confirm the total?"*, *"Yes, but change the quantity first"*, *"Yes, after I add a friend to group order"*, and *"Maybe later"* **never** place orders or modify carts.
-- **Prompt-Injection Neutralizer & Indian Allergen Lexicon**: Layer-1 invisible Unicode/Bidi stripping, Layer-2 HTML/ChatML/markdown exfiltration + 8 dataset injection patterns (`[REDACTED_INJECTION]`), and Layer-3 semantic override detection; false-friend-safe allergen checks (`moongphali`/`groundnut`/`palli`, `ghee`/`paneer`/`makkhan`/`dahi`, `fish` in Fish Fry, `gluten` in Pani Puri, while sparing `coconut milk`, `butternut squash`, `nutmeg`, `-free`).
-- **Multi-Party Safe Group Ordering (`/group/[shareCode]`)**: Live SSE sync, strictest diet intersection (`jain ⊂ veg ⊂ eggetarian ⊂ nonveg`), union of all members' allergens, retroactive cart conflict detection, privacy-sanitized guest payloads, per-member budget checks, and instant link rotation/revocation.
-- **Multi-Language Genie AI, Dedicated Tracking & Persistent G2 Taste Memory**: English, Hinglish/Hindi, Telugu voice & text flows, typo recovery (`Biruyane` → `Biryani`), semantic traits (light/steamed vs crispy outside & soft inside vs comfort), top-header Cart Drawer & dedicated Orders tab with live 50 km/h courier GPS route map, persistent DB taste memory (`GET/PATCH/DELETE /api/preferences/memory`), and IST meal-window / opt-in weather context (`GET /api/context`).
+## Try the demo
 
----
+1. Open the [web app](https://twiggy-genie-nine-peach.vercel.app/) and select **Recommended Demo** for a vegetarian profile with a peanut allergy in Bengaluru.
+2. Open **Genie AI** and ask “Show me spicy vegetarian options under ₹300 with no peanuts.” Inspect the suggestions, tool calls and cart.
+3. Choose a suitable result and ask “Add the first one.” Try “Make it two” to check how the total changes against the budget.
+4. Ask to preview the order. Review the items, fees and total. Say “yes” only if you want to place a simulated order, then open **Orders** to track it.
 
-## Hosted deployment and test tokens
+**Hosted mode** — The demo currently runs the deterministic guided engine. Live model streaming requires a provider key on Render. The [status endpoint](https://twiggy-genie-nine-peach.vercel.app/api/chat/status) reports the active configuration.
 
-[Deploy to Render](https://render.com/deploy?repo=https://github.com/KaramtotPavan/twiggy-genie) · [Setup and verification](DEPLOYMENT.md)
+The free Render service can sleep when idle. If the first demo login returns a gateway error, wait for [API health](https://twiggy-genie-ofxv.onrender.com/api/health) to report `ok`, then retry sign-in. Check order history before retrying any interrupted checkout.
 
-For a fresh test identity set the API origin below to your deployment URL without a trailing slash. When running locally use port 4000.
+## Connect an MCP client
+
+| Setting | Value |
+| --- | --- |
+| Transport | Streamable HTTP |
+| MCP endpoint | `https://twiggy-genie-ofxv.onrender.com/mcp` |
+| Fresh test identity | `POST https://twiggy-genie-ofxv.onrender.com/api/eval/token` |
+| Request header | `Authorization: Bearer <token>` |
+
+Each token request creates a new user. Keep the same token throughout a scenario so the cart, preview and order belong to the same user. Supported diets are `veg`, `jain`, `eggetarian` and `nonveg`.
+
+### PowerShell
 
 ```powershell
-$origin = "http://localhost:4000"
+$origin = "https://twiggy-genie-ofxv.onrender.com"
 $profile = @{ diet="veg"; allergens=@("peanut"); city="Hyderabad"; budget=500 } | ConvertTo-Json
 $session = Invoke-RestMethod -Method Post -Uri "$origin/api/eval/token" -ContentType "application/json" -Body $profile
 ```
 
-Use the returned `$session.token` privately in an MCP client. Select Streamable HTTP and append `/mcp` to the origin. Set `Authorization` to `Bearer <token>`. Never publish the token. On Render, use a fresh demo profile or register instead of the local seeded login.
+Use the value of `$session.token` in the client's bearer-token field. If the client takes a raw header, include the `Bearer ` prefix once.
 
-## Quick Start
+### Bash with curl and jq
 
-### 1. Configure Environment
 ```bash
+origin="https://twiggy-genie-ofxv.onrender.com"
+token=$(curl -fsS "$origin/api/eval/token" \
+  -H 'Content-Type: application/json' \
+  -d '{"diet":"veg","allergens":["peanut"],"city":"Hyderabad","budget":500}' |
+  jq -er '.token')
+```
+
+Use `$token` privately. Keep tokens out of screenshots, logs and commits. For local testing, change the origin to `http://localhost:4000` and connect to `http://localhost:4000/mcp`.
+
+### Tool reference
+
+The server exposes 18 tools. See the [MCP contract](MCP_DOCUMENTATION.md) for arguments and output formats.
+
+| Stage | Required tools |
+| --- | --- |
+| Discover | `search_restaurants`, `get_menu` |
+| Build a cart | `add_to_cart`, `view_cart` |
+| Review and confirm | `preview_order`, `place_order` |
+| Manage an order | `track_order`, `cancel_order` |
+
+Additional tools cover discovery (`search_dishes`, `compare_options`, `optimize_meal`), safety (`validate_dietary_constraints`, `authorize_budget_increase`, `confirm_high_value_order`), edits (`remove_from_cart`, `update_quantity`), history (`get_order_history`) and support (`create_support_ticket`).
+
+## How ordering works
+
+```mermaid
+flowchart TD
+  Web["Next.js on Vercel"] -->|Chat| Genie["Genie on Render"]
+  Web -->|REST and SSE| API["Express commerce API"]
+  Genie -->|Authenticated tool calls| MCP["Streamable HTTP /mcp"]
+  Client["External MCP client"] -->|Bearer token| MCP
+  MCP --> Rules["Commerce and checkout checks"]
+  API --> Rules
+  Rules -->|Prisma transactions| DB[("PostgreSQL")]
+```
+
+- **Diet and allergies** — The server checks dish data against the profile. Group carts combine members' allergens and apply the strictest diet. Catalogue data cannot establish kitchen cross-contact safety.
+- **Budget** — The total includes GST and delivery. A budget increase requires approval for the amount and scope.
+- **Checkout** — `preview_order` issues a short-lived `confirmation_id` for the user and cart version. After an edit, preview again. `place_order` rejects missing, expired, stale or reused confirmations. Totals above ₹2,000 require separate high-value approval.
+- **Untrusted data** — Restaurant descriptions are treated as data. Text filtering and server-side authorization limit what injected instructions can do.
+- **Conversation** — Genie supports follow-up edits, English, Hinglish and Telugu, voice controls, preference memory and time-of-day suggestions. Shared carts and order updates use server-sent events.
+
+## Evaluation results
+
+These are the committed **26 December 2026** results. Each row links to its underlying report. The suites overlap and measure different behaviours.
+
+| Run | Passed | Recorded violations | Mean tool calls | Mean latency | p95 latency | Model cost |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [40 official intents via MCP](eval-results.json) | 40/40 | 0 | 2.60 | 202 ms | 401 ms | $0 |
+| [Guided conversation checks](eval-agent-results.json) | 100/100 | 0 | — | 84 ms | 181 ms | — |
+| [Stress and held-out checks](eval-200-results.json) | 200/200 | 0 | — | — | 243 ms | — |
+
+The official run used a scripted MCP client that reads expected constraints to construct and check tool calls. It made no paid model calls. The guided suite includes checks for a nonempty reply and the absence of unintended orders. Those checks can pass even when a recommendation is irrelevant. The stress suite includes 25 held-out cases. A dash means the report omits that metric.
+
+These results cover the repository's assertions. Live-model quality, public deployment latency and competition hidden tests require separate evaluation.
+
+## Run locally
+
+Use Node.js 22 and npm. For the embedded PGlite setup below, leave port 5432 free. If you already run PostgreSQL, use a dedicated empty development database. Set `DATABASE_URL` in `.env` and run `npm run db:push` between `npm run db:generate` and the bootstrap command.
+
+```bash
+git clone https://github.com/KaramtotPavan/twiggy-genie.git
+cd twiggy-genie
+npm ci
 cp .env.example .env
 ```
-Configure a strong `JWT_SECRET` (required `>= 24` chars in production runtime) and optionally set `GOOGLE_GENERATIVE_AI_API_KEY` (or `OPENAI_API_KEY` / `OPENAI_BASE_URL`) for live LLM streaming.
-> Note: Without an external LLM API key configured in `.env`, Genie executes honestly in deterministic backup engine mode while all `/mcp`, REST API, Prisma transactions, Vitest suites, and offline MCP/agent evals run end-to-end. Live LLM streaming requires a valid provider key in `.env`.
 
-### 2. Install, Generate Client, Seed Official Catalog
+In PowerShell, use `Copy-Item .env.example .env` for the copy step. Set `JWT_SECRET` to a fresh random secret of at least 32 characters in `.env`. For live model access, configure `GOOGLE_GENERATIVE_AI_API_KEY` or `OPENAI_API_KEY` and any required model or base URL settings. Keep secrets server-side.
+
 ```bash
-npm install
-npx prisma generate
+npm run db:generate
 npx tsx scripts/db-bootstrap.ts
-```
-This initializes local PostgreSQL (or connects to `DATABASE_URL`) and seeds all **120 restaurants** (`R001`–`R120`), **3,000 dishes** (`D0001`–`D3000`) across 6 Indian cities (`Bengaluru`, `Mumbai`, `Delhi`, `Hyderabad`, `Chennai`, `Pune`), 36 reviews, and demo user `aarav@twiggy.in` / `twiggy123`.
-
-### 3. Build & Start Live Servers
-```bash
 npm run build
-npx tsx scripts/start-live.ts
+npm run live
 ```
-- **Web App**: `http://localhost:3000`
-- **API Health**: `http://localhost:4000/api/health`
-- **Remote MCP Endpoint**: `http://localhost:4000/mcp`
 
----
+Open [localhost:3000](http://localhost:3000) and check [API health](http://localhost:4000/api/health). Use a demo profile or create an account.
 
-## Verified Quality & Benchmark Summary
+### Reproduce the checks
 
-| Check / Benchmark | Verified Result | Execution Context |
-| --- | --- | --- |
-| `npm run typecheck` (`tsc --noEmit`) | **0 errors** | Full workspace strict TypeScript |
-| `npm test` (9 Vitest suites) | **88 / 88 passed** | Real PGlite (`0.6.3`) + Express + MCP SDK + Mock LLM (`0` skipped) |
-| `npm run eval` (Official 40 Intents) | **40 / 40 (100%)**, `0` violations | `mcp-protocol-harness` over live `/mcp` |
-| `npm run eval:agent` (100 Conversational + Adversarial) | **100 / 100 (100%)**, `0` violations | `deterministic-fallback-orchestrator` (no live LLM key in `.env`) |
-| `npm run eval:200` (200 Stress + Concurrency + Held-Out) | **200 / 200 (100%)**, `0` violations | Concurrent checkout CAS, isolation, held-out safety |
-| `npm run judge:check` & `scripts/recheck-limits.mjs` | **Verified against live servers** | All 18 `/mcp` tools + `6/6` late-allergen, delivery ETA & budget limit checks |
-| `npm run build` | **Passed cleanly** | Next.js 15.5.31 production build |
-| Live Browser E2E (Desktop `1440x900` + Mobile `390x844`) | **Passed** | Playwright browser verification, dark/light contrast, top Cart drawer, Orders GPS map, Group Order `/group/[shareCode]` |
+Keep the local servers running. In another terminal, use the same development database. Leave model credentials unset to reproduce the offline evaluation mode. The evaluation scripts write result files and create test data.
 
-See [ARCHITECTURE.md](ARCHITECTURE.md), [SECURITY.md](SECURITY.md), [MCP_DOCUMENTATION.md](MCP_DOCUMENTATION.md), [API_DOCUMENTATION.md](API_DOCUMENTATION.md), [EVALUATION_REPORT.md](EVALUATION_REPORT.md), and [DEMO_GUIDE.md](DEMO_GUIDE.md) for deep technical details.
+```bash
+npm run typecheck
+npm test
+npm run eval
+npm run eval:agent
+npm run eval:200
+npm run judge:check
+node scripts/recheck-limits.mjs
+```
+
+The judge check uses the MCP SDK with disposable identities and exercises simulated checkout, replay rejection, tracking and cancellation. See the [CI workflow](.github/workflows/ci.yml) for the PostgreSQL 16 test setup.
+
+## Documentation
+
+[Architecture](ARCHITECTURE.md) · [Security](SECURITY.md) · [REST API](API_DOCUMENTATION.md) · [MCP tools](MCP_DOCUMENTATION.md) · [Evaluation details](EVALUATION_REPORT.md) · [Demo guide](DEMO_GUIDE.md) · [Deployment](DEPLOYMENT.md)
