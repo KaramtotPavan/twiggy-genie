@@ -103,17 +103,17 @@ export function LiveRiderMap({
     const angle = dist > 0.0001 ? rawAngle : -Math.PI / 5;
 
     const cx = 280;
-    const cy = 122;
-    const rx = 152;
-    const ry = 54;
+    const cy = 128;
+    const rx = 165;
+    const ry = 50;
 
     const p0 = {
       x: Math.max(96, Math.min(464, cx - Math.cos(angle) * rx)),
-      y: Math.max(66, Math.min(176, cy - Math.sin(angle) * ry)),
+      y: Math.max(78, Math.min(176, cy - Math.sin(angle) * ry)),
     };
     const p3 = {
       x: Math.max(96, Math.min(464, cx + Math.cos(angle) * rx)),
-      y: Math.max(66, Math.min(176, cy + Math.sin(angle) * ry)),
+      y: Math.max(78, Math.min(176, cy + Math.sin(angle) * ry)),
     };
 
     const nx = -Math.sin(angle);
@@ -153,10 +153,10 @@ export function LiveRiderMap({
     }
     traveledPts.push(`${riderPt.x.toFixed(1)},${riderPt.y.toFixed(1)}`);
 
-    // Dynamic smart label placement to prevent pin/badge overlap
-    const riderLabelAbove = riderPt.y > 76;
-    const originLabelAbove = p0.y > p3.y && p0.y > 90;
-    const destLabelAbove = p3.y < p0.y && p3.y > 88;
+    // Place pin labels cleanly on the outer sides facing away from the active route corridor
+    const riderLabelAbove = riderPt.y > 90;
+    const originLabelAbove = p0.y <= p3.y;
+    const destLabelAbove = p3.y < p0.y;
 
     return {
       p0,
