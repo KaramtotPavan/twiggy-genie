@@ -102,18 +102,18 @@ export function LiveRiderMap({
     const dist = Math.hypot(dLng, dLat);
     const angle = dist > 0.0001 ? rawAngle : -Math.PI / 5;
 
-    const cx = 280;
-    const cy = 128;
-    const rx = 165;
-    const ry = 50;
+    const cx = 380;
+    const cy = 122;
+    const rx = 105;
+    const ry = 32;
 
     const p0 = {
-      x: Math.max(96, Math.min(464, cx - Math.cos(angle) * rx)),
-      y: Math.max(78, Math.min(176, cy - Math.sin(angle) * ry)),
+      x: Math.max(265, Math.min(495, cx - Math.cos(angle) * rx)),
+      y: Math.max(88, Math.min(156, cy - Math.sin(angle) * ry)),
     };
     const p3 = {
-      x: Math.max(96, Math.min(464, cx + Math.cos(angle) * rx)),
-      y: Math.max(78, Math.min(176, cy + Math.sin(angle) * ry)),
+      x: Math.max(265, Math.min(495, cx + Math.cos(angle) * rx)),
+      y: Math.max(88, Math.min(156, cy + Math.sin(angle) * ry)),
     };
 
     const nx = -Math.sin(angle);
@@ -154,7 +154,7 @@ export function LiveRiderMap({
     traveledPts.push(`${riderPt.x.toFixed(1)},${riderPt.y.toFixed(1)}`);
 
     // Place pin labels cleanly on the outer sides facing away from the active route corridor
-    const riderLabelAbove = riderPt.y > 90;
+    const riderLabelAbove = riderPt.y > 105;
     const originLabelAbove = p0.y <= p3.y;
     const destLabelAbove = p3.y < p0.y;
 
@@ -246,9 +246,9 @@ export function LiveRiderMap({
   return (
     <div className="overflow-hidden rounded-2xl border border-indigo-200/80 bg-white shadow-sm">
       {/* Interactive Vector City Route Map */}
-      <div className="twiggy-map-canvas relative h-56 w-full overflow-hidden sm:h-64">
+      <div className="twiggy-map-canvas relative h-60 w-full overflow-hidden sm:h-72 lg:h-80">
         <svg
-          viewBox="0 0 560 240"
+          viewBox="0 0 760 240"
           preserveAspectRatio="xMidYMid slice"
           className="h-full w-full transition-transform duration-300"
           style={{ transform: `scale(${zoom})`, transformOrigin: "50% 50%" }}
@@ -265,53 +265,57 @@ export function LiveRiderMap({
             </filter>
           </defs>
 
-          <rect x="0" y="0" width="560" height="240" className="twiggy-map-base" />
+          <rect x="0" y="0" width="760" height="240" className="twiggy-map-base" />
 
-          {/* Subtle Urban Water & Parks */}
+          {/* Subtle Urban Water & Parks across full 760x240 sector */}
           <path
-            d="M 415 0 Q 450 55 432 115 T 470 240 L 560 240 L 560 0 Z"
+            d="M 595 0 Q 630 55 612 115 T 650 240 L 760 240 L 760 0 Z"
             className="twiggy-map-water"
           />
-          <rect x="28" y="24" width="98" height="52" rx="10" className="twiggy-map-park" />
-          <rect x="296" y="156" width="112" height="58" rx="10" className="twiggy-map-park" />
+          <rect x="44" y="24" width="112" height="52" rx="10" className="twiggy-map-park" />
+          <rect x="396" y="158" width="118" height="54" rx="10" className="twiggy-map-park" />
 
           {/* Urban City Building Footprints */}
-          <rect x="148" y="20" width="68" height="44" rx="6" className="twiggy-map-block" />
-          <rect x="228" y="20" width="84" height="44" rx="6" className="twiggy-map-block" />
-          <rect x="330" y="18" width="76" height="48" rx="6" className="twiggy-map-block" />
-          <rect x="30" y="92" width="74" height="52" rx="6" className="twiggy-map-block" />
-          <rect x="122" y="92" width="96" height="52" rx="6" className="twiggy-map-block" />
-          <rect x="234" y="88" width="88" height="56" rx="6" className="twiggy-map-block" />
-          <rect x="338" y="90" width="80" height="52" rx="6" className="twiggy-map-block" />
-          <rect x="34" y="162" width="86" height="52" rx="6" className="twiggy-map-block" />
-          <rect x="138" y="160" width="136" height="54" rx="6" className="twiggy-map-block" />
-          <rect x="448" y="34" width="88" height="56" rx="6" className="twiggy-map-block" />
-          <rect x="454" y="114" width="82" height="62" rx="6" className="twiggy-map-block" />
+          <rect x="172" y="20" width="78" height="44" rx="6" className="twiggy-map-block" />
+          <rect x="266" y="20" width="94" height="44" rx="6" className="twiggy-map-block" />
+          <rect x="378" y="18" width="92" height="48" rx="6" className="twiggy-map-block" />
+          <rect x="488" y="22" width="88" height="44" rx="6" className="twiggy-map-block" />
+          <rect x="40" y="92" width="84" height="52" rx="6" className="twiggy-map-block" />
+          <rect x="142" y="92" width="106" height="52" rx="6" className="twiggy-map-block" />
+          <rect x="266" y="88" width="98" height="56" rx="6" className="twiggy-map-block" />
+          <rect x="382" y="90" width="96" height="52" rx="6" className="twiggy-map-block" />
+          <rect x="496" y="92" width="84" height="50" rx="6" className="twiggy-map-block" />
+          <rect x="46" y="162" width="98" height="52" rx="6" className="twiggy-map-block" />
+          <rect x="164" y="160" width="140" height="54" rx="6" className="twiggy-map-block" />
+          <rect x="530" y="160" width="96" height="52" rx="6" className="twiggy-map-block" />
+          <rect x="646" y="34" width="92" height="56" rx="6" className="twiggy-map-block" />
+          <rect x="652" y="114" width="88" height="62" rx="6" className="twiggy-map-block" />
 
           {/* Secondary Neighborhood Streets */}
           <g className="twiggy-map-road-minor" strokeWidth="4" fill="none">
-            <line x1="0" y1="44" x2="560" y2="44" />
-            <line x1="0" y1="118" x2="560" y2="118" />
-            <line x1="0" y1="196" x2="560" y2="196" />
-            <line x1="68" y1="0" x2="68" y2="240" />
-            <line x1="220" y1="0" x2="220" y2="240" />
-            <line x1="382" y1="0" x2="382" y2="240" />
-            <line x1="498" y1="0" x2="498" y2="240" />
+            <line x1="0" y1="44" x2="760" y2="44" />
+            <line x1="0" y1="118" x2="760" y2="118" />
+            <line x1="0" y1="196" x2="760" y2="196" />
+            <line x1="94" y1="0" x2="94" y2="240" />
+            <line x1="256" y1="0" x2="256" y2="240" />
+            <line x1="482" y1="0" x2="482" y2="240" />
+            <line x1="628" y1="0" x2="628" y2="240" />
           </g>
 
           {/* Primary Arterial Avenues + Roundabout */}
           <g className="twiggy-map-road-major" strokeWidth="8.5" fill="none" strokeLinecap="round">
-            <path d="M -10 80 Q 190 74 570 84" />
-            <path d="M -10 154 Q 250 162 570 148" />
-            <path d="M 134 -10 Q 126 120 142 250" />
-            <path d="M 326 -10 Q 334 125 318 250" />
+            <path d="M -10 80 Q 290 74 770 84" />
+            <path d="M -10 154 Q 350 162 770 148" />
+            <path d="M 156 -10 Q 148 120 164 250" />
+            <path d="M 374 -10 Q 382 125 366 250" />
+            <path d="M 564 -10 Q 572 125 556 250" />
           </g>
-          <circle cx="328" cy="80" r="14" className="twiggy-map-base" stroke="#CBD5E1" strokeWidth="4" />
+          <circle cx="376" cy="80" r="14" className="twiggy-map-base" stroke="#CBD5E1" strokeWidth="4" />
 
           {/* Quiet District Labels */}
           <text
             x="24"
-            y="228"
+            y="212"
             fontSize="8"
             letterSpacing="1.2"
             fontWeight="700"
