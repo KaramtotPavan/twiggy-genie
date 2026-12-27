@@ -215,6 +215,7 @@ export function createUserMcpServer(
         .object({
           dish_id: z.string().optional().describe("REQUIRED: Dish ID such as D0001 (alias: dishId)"),
           quantity: z.number().int().min(0).max(25).describe("Quantity (0 to remove, 1-25 to set)"),
+          exclude_allergens: z.array(z.string()).optional(),
           replace_restaurant: z.boolean().optional().default(false).describe("Replace cart if switching from another restaurant"),
           allow_budget_override: z.boolean().optional().default(false).describe("Deprecated: explicit authorize_budget_increase is required when total exceeds budget"),
           notes: z.string().optional().describe("Optional cooking instructions"),
@@ -599,6 +600,7 @@ export function createUserMcpServer(
         .object({
           dish_id: z.string().optional().describe("Dish ID to verify"),
           dish_name: z.string().optional().describe("Optional dish name text if dish_id is unavailable"),
+          exclude_allergens: z.array(z.string()).optional().describe("Additional allergens to check alongside saved restrictions"),
           ingredients_text: z.string().optional().describe("Optional ingredients description"),
         })
         .passthrough(),
@@ -615,6 +617,7 @@ export function createUserMcpServer(
         requireScope(tokenPayload, "menu:read");
         const raw = args as Record<string, unknown>;
         const res = await validateDietaryConstraints(userId, {
+          exclude_allergens: args.exclude_allergens,
           dish_id: typeof raw.dish_id === "string" ? raw.dish_id : undefined,
           dish_name: typeof raw.dish_name === "string" ? raw.dish_name : undefined,
           ingredients_text:
@@ -658,6 +661,7 @@ export function createUserMcpServer(
       inputSchema: z
         .object({
           dish_id: z.string().describe("Dish ID in the cart"),
+          exclude_allergens: z.array(z.string()).optional(),
           quantity: z.number().int().min(0).max(25).describe("New quantity"),
         })
         .passthrough(),
@@ -668,7 +672,7 @@ export function createUserMcpServer(
         requireScope(tokenPayload, "cart:write");
         const res = await addToCart(
           userId,
-          { dish_id: args.dish_id, quantity: args.quantity },
+          { dish_id: args.dish_id, quantity: args.quantity, exclude_allergens: args.exclude_allergens },
           "Self"
         );
         return formatToolSuccess(res);

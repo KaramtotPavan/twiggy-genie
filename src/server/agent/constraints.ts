@@ -1,5 +1,20 @@
 import { normalizeAllergenList } from "../guardrails";
 
+const allergenTerms = "peanuts?|groundnuts?|moongphali|mungphali|dairy|milk|eggs?|gluten|wheat|soy(?:a)?|sesame|mustard|tree[ _-]nuts?|nuts?|fish|shellfish|kaju|badam|cashews?|almonds?|walnuts?|pistachios?|मूंगफली|పల్లీలు|మూంగ్‌ఫలి|दूध|పాలు";
+
+export function mentionedAllergens(text: string) {
+  const matches = Array.from(text.matchAll(new RegExp(`(?<![a-z])(${allergenTerms})(?![a-z])`, "giu")), m => m[1]);
+  if (matches.some(x => /^nuts?$/i.test(x))) matches.push("peanut");
+  return normalizeAllergenList(matches);
+}
+
+export function isAllergenFollowUp(text: string) {
+  return (/\b(?:allergens?|allergies|allergy|cross[- ]?contact)\b/i.test(text) || mentionedAllergens(text).length > 0)
+    && /\b(?:these|those|they|them|this|that|it|above|first|second|third|fourth|option[s]?|included|contain[s]?|include[s]?|in any|in all)\b/i.test(text)
+    && (/^(?:are|is|do|does|which|what|can you check|check|any|how about)\b/i.test(text.trim()) ||
+      /\?|\b(?:included|contains?|has|have)\b/i.test(text));
+}
+
 export type Limits = {
   max_total?: number;
   exclude_allergens?: string[];
@@ -63,8 +78,7 @@ export function limitsFor(text: string, previous: Limits = {}): Limits {
   }
 
   // Collect all explicitly excluded allergens in lists across scripts without loosening prior limits.
-  const terms =
-    "peanuts?|groundnuts?|moongphali|mungphali|dairy|milk|eggs?|gluten|wheat|soy(?:a)?|sesame|mustard|tree[ _-]nuts?|nuts?|fish|shellfish|kaju|badam|cashews?|almonds?|walnuts?|pistachios?|मूंगफली|పల్లీలు|మూంగ్‌ఫలి|दूध|పాలు";
+  const terms = allergenTerms;
   const ingredient = new RegExp(`^(${terms})(?![a-z])`, "iu");
   const blocked: string[] = [];
   const add = (item: string) => {

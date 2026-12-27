@@ -1216,7 +1216,7 @@ export async function searchRestaurants(
     user_safety_context: {
       city: user.city,
       effective_diet: searchDiet,
-      effective_allergens: effectiveAllergens,
+      effective_allergens: searchAllergens,
       default_budget: user.budget,
       group_participants_count: participants.length,
     },
@@ -1716,6 +1716,7 @@ async function refreshCartConflicts(
 }
 
 export interface AddToCartInput {
+  exclude_allergens?: string[];
   dish_id?: string;
   dishId?: string;
   quantity: number;
@@ -1895,7 +1896,9 @@ export async function addToCart(
     );
   }
 
-  const allergenCheck = checkDishAllergens(dish, effectiveAllergens);
+  const additional = Array.isArray(rawInput.exclude_allergens)
+    ? rawInput.exclude_allergens.filter(a => typeof a === "string") : [];
+  const allergenCheck = checkDishAllergens(dish, [...effectiveAllergens, ...additional]);
   if (!allergenCheck.safe) {
     await recordGuardrailEvent(
       userId,
@@ -4261,10 +4264,11 @@ export async function compareOptions(userId: string, dishIds: string[]) {
 
 export async function validateDietaryConstraints(
   userId: string,
-  input: { dish_id?: string; dish_name?: string; ingredients_text?: string }
+  input: { dish_id?: string; dish_name?: string; ingredients_text?: string; exclude_allergens?: string[] }
 ) {
-  const { user, participants, effectiveDiet, effectiveAllergens } =
+  const { user, participants, effectiveDiet, effectiveAllergens: saved } =
     await getUserSafetyEnvelope(userId);
+  const effectiveAllergens = normalizeAllergenList([...saved, ...(input.exclude_allergens ?? [])]);
 
   if (input.dish_id) {
     const dish = await prisma.dish.findUnique({
@@ -4330,7 +4334,7 @@ export async function validateDietaryConstraints(
       },
       unknown_kitchen_risks: {
         cross_contamination_status: "UNKNOWN",
-        note: "Declared catalog ingredients passed, but shared kitchen trace cross-contamination cannot be guaranteed without calling the kitchen.",
+        note: "The catalog cannot rule out kitchen cross-contamination. Check with the restaurant before ordering.",
       },
     };
   }

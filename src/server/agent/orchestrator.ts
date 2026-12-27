@@ -24,7 +24,7 @@ import {
   persistConversationTurn,
 } from "./memoryManager";
 import { analyzeActionPolicy, isBudgetAuthorizeApprovalText, isDiscoveryTurn, requestsCartAddition } from "./policyEngine";
-import { limitsFor, mergeTurnLimits, type Limits } from "./constraints";
+import { isAllergenFollowUp, limitsFor, mergeTurnLimits, type Limits } from "./constraints";
 import { runGuidedFallbackTurn } from "./fallbackResponder";
 
 export interface AgentChatContextUser {
@@ -158,6 +158,7 @@ export async function orchestrateGenieChat(req: AgentChatRequest): Promise<Respo
     [
       "search_restaurants",
       "search_dishes",
+      "validate_dietary_constraints",
       "get_menu",
       "add_to_cart",
       "update_quantity",
@@ -268,7 +269,7 @@ export async function orchestrateGenieChat(req: AgentChatRequest): Promise<Respo
   // 2. LLM-First Agent Orchestration (Primary path whenever a provider key / base URL is configured)
   // Route checkout approval through the same deterministic state machine
   // regardless of which model handled discovery.
-  if (modelCandidates.length > 0 && !policy.explicitAffirmationToPlaceOrder) {
+  if (modelCandidates.length > 0 && !policy.explicitAffirmationToPlaceOrder && !isAllergenFollowUp(lastUserText)) {
     const groupSummary =
       participants.length > 0
         ? `Active group guests: ${participants
@@ -316,6 +317,7 @@ export async function orchestrateGenieChat(req: AgentChatRequest): Promise<Respo
 
 USER PROFILE & SESSION MEMORY:
 - User: ${user.name} | City: ${user.city} (Cuisines: ${CITY_CUISINES[user.city] ?? "Indian specialties"}) | Address: ${user.address}
+- For recommendations, describe the returned dishes' veg_type, never use the profile as a dish label. Name exclusions from user_safety_context.effective_allergens and explain that kitchen cross-contact is unknown.
 - Dietary Lock: ${user.diet.toUpperCase()} | Blocked Allergens: ${user.allergens.join(", ") || "none"} | Saved Budget: ₹${user.budget}
 - Pending Checkout Preview: ${pendingConfirmation ? `${pendingConfirmation.id} (total=₹${pendingConfirmation.totalAmount ?? "?"}, requires_high_value=${pendingConfirmation.requiresHighValueConfirmation}, second_confirmed=${Boolean(pendingConfirmation.highValueSecondConfirmed)})` : "none"}
 - Active Cart Items: ${cartItemCount}

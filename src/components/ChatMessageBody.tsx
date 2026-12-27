@@ -9,6 +9,7 @@ interface EmbeddedDishCard {
   dish_id: string;
   name: string;
   restaurant_name: string;
+  allergens?: string[];
   veg_type?: string;
   jain_friendly?: boolean;
   price: number;
@@ -197,6 +198,7 @@ function extractCardsFromTools(
           name: String(d.name ?? ""),
           restaurant_name: String(d.restaurant_name ?? ""),
           veg_type: String(d.veg_type ?? "veg"),
+          allergens: Array.isArray(d.allergens) ? d.allergens.map(String) : undefined,
           jain_friendly: Boolean(d.jain_friendly),
           price: Number(d.price ?? 0),
           estimated_gst: typeof d.estimated_gst === "number" ? d.estimated_gst : undefined,
@@ -229,6 +231,7 @@ function extractCardsFromTools(
               name: String(d.name ?? ""),
               restaurant_name: restName,
               veg_type: String(d.veg_type ?? "veg"),
+              allergens: Array.isArray(d.allergens) ? d.allergens.map(String) : undefined,
               jain_friendly: Boolean(d.jain_friendly),
               price: Number(d.price ?? 0),
               estimated_gst: typeof d.estimated_gst === "number" ? d.estimated_gst : undefined,
@@ -396,6 +399,13 @@ export function ChatMessageBody({
                   </span>{" "}
                   · <Clock className="inline h-2.5 w-2.5" /> {d.delivery_eta_minutes}m
                 </div>
+                {d.allergens && (
+                  <div className="mt-1 text-xs font-medium text-slate-700">
+                    {d.allergens.length
+                      ? "Listed allergens · " + d.allergens.join(", ").replace(/_/g, " ")
+                      : "No allergens listed on menu"}
+                  </div>
+                )}
                 {d.nutrition && (
                   <div className="mt-0.5 truncate text-[10px] font-medium text-teal-700">
                     {d.nutrition.calories_kcal} kcal · {d.nutrition.protein_g}g protein

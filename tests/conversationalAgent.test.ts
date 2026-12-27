@@ -224,6 +224,38 @@ describe("Conversational Genie Agent, Memory, Failover & 20-Scenario Suite", () 
     return readAgentResponse(res);
   }
 
+  it("filters saved and chat allergens and rechecks the displayed dosas over MCP", async () => {
+    const first = await sendTurn("order me any masala dosa without peanuts");
+    expect(first.text).toMatch(/excluded peanut/i);
+    expect(first.text).toMatch(/vegetarian/i);
+    expect(first.tools[0].input).toMatchObject({exclude_allergens:["peanut"]});
+    const conversationId = first.conversationId!;
+    const follow = await sendTurn("are this all are without peanuts or peanuts included", { conversationId });
+    const count = first.text.match(/^\d+\. /gm)?.length;
+    expect(count).toBeGreaterThan(0);
+    expect(follow.tools).toHaveLength(count!);
+    expect(follow.tools.every(t => t.toolName === "validate_dietary_constraints")).toBe(true);
+    expect(follow.text).toMatch(/no \*\*peanut/);
+    expect(follow.text).toContain("cross-contact");
+    const next = await sendTurn("show me dosa without dairy", { conversationId });
+    expect(next.tools[0].input).toMatchObject({exclude_allergens:["dairy","peanut"]});
+    const dairy = await prisma.dish.findFirstOrThrow({ where: {
+      restaurant: { city: "Bengaluru", isOpen: true }, vegType: "veg", allergens: { has: "dairy" },
+      NOT: { allergens: { has: "peanut" } },
+    } });
+    const add = await fetch(baseUrl + "/api/cart/items", {
+      method: "POST", headers: { Authorization: "Bearer " + userAToken, "Content-Type": "application/json" },
+      body: JSON.stringify({ dish_id: dairy.id, quantity: 1, conversation_id: conversationId }),
+    });
+    expect(add.status).toBe(400);
+    expect(await add.text()).toContain("ALLERGEN_BLOCKED");
+    const saved = await sendTurn("show me dosa");
+    expect(saved.text).toMatch(/excluded peanut/i);
+    const other = await sendTurn("does the first one contain gluten?", {conversationId:saved.conversationId});
+    expect(other.tools).toHaveLength(1);
+    expect(other.tools[0].output).toMatchObject({effective_constraints:{allergens:["gluten","peanut"]}});
+  });
+
   it("asks one preference question, searches on follow-up and never adds while discussing", async () => {
     const first = await sendTurn("Can you suggest me some food?");
     expect(first.text.match(/\?/g)).toHaveLength(1);

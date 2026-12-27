@@ -7,7 +7,7 @@ import {
   type NluDishCandidate,
 } from "../genieNlu";
 import type { ConversationMemoryState } from "./memoryManager";
-import type { Limits } from "./constraints";
+import { isAllergenFollowUp, mentionedAllergens, type Limits } from "./constraints";
 import {
   analyzeActionPolicy,
   requestsCartAddition,
@@ -146,6 +146,42 @@ export async function runGuidedFallbackTurn(
       suggestedFollowUps: buildDynamicFollowUps("clarifying", replyLang),
       memoryPatch,
     };
+  }
+
+  if (isAllergenFollowUp(userText)) {
+    const ordinal = /\b(first|second|third|fourth|[1-4](?:st|nd|rd|th)?)\b/i.exec(lower)?.[1];
+    const index = ordinal ? (Number.parseInt(ordinal) || ["first", "second", "third", "fourth"].indexOf(ordinal) + 1) - 1 : -1;
+    const choices = index < 0 ? latestTurnDishes.slice(0, 4) : latestTurnDishes.slice(index, index + 1);
+    if (!choices.length) return clarify("Which dish should I check for allergens?", []);
+    const allergens = mentionedAllergens(userText);
+    const results = await Promise.all(choices.map(async (dish, i) => {
+      const label = "**" + (index < 0 ? i + 1 : index + 1) + ". " + dish.name + "**";
+      try {
+        const { parsed, isError } = await emitTool("validate_dietary_constraints", {
+          dish_id: dish.dish_id, exclude_allergens: allergens,
+        });
+        const checks = parsed.verified_catalog_checks as Record<string, unknown> | undefined;
+        if (!isError && parsed.dish_id === dish.dish_id && Array.isArray(checks?.declared_allergens)) {
+          const listed = checks.declared_allergens.join(", ").replace(/_/g, " ");
+          const reasons = Array.isArray(parsed.block_reasons) ? parsed.block_reasons.join(" ") : "";
+          return {
+            clear: checks.known_allergens_clear === true && parsed.is_safe === true,
+            line: label + " — " + (listed ? "Listed allergens: " + listed : "No allergens listed.") + (reasons ? " " + reasons : ""),
+          };
+        }
+      } catch { /* Never turn an unavailable menu into an all-clear. */ }
+      return { clear: false, line: label + " — Could not verify this dish. Please check with the restaurant." };
+    }));
+    const names = allergens.join(", ").replace(/_/g, " ");
+    const summary = names && results.every(r => r.clear)
+      ? "I checked " + (choices.length === 1 ? "that dish" : "all " + choices.length + " options") +
+        ". I found no **" + names + "** in the menu records."
+      : results.map(r => r.line).join("\n");
+    const note = "The menu can’t rule out cross-contact. If you have an allergy, confirm ingredients and preparation with the restaurant before ordering.";
+    const text = summary + "\n\n" + note;
+    writeReply(text);
+    return { assistantText: text, assistantParts: [{ type: "text", text }], phase: "recommended",
+      suggestedFollowUps: ["Show other dishes"], memoryPatch: {} };
   }
 
   // A short reply to a discovery question cannot authorize a different checkout.
@@ -883,6 +919,11 @@ export async function runGuidedFallbackTurn(
     if (searchRes.isError) return clarify("I couldn't load the menu. Would you like to retry?", [userText]);
     const exact = (searchRes.parsed.exact_matches as Array<Record<string, unknown>>) ?? [];
 
+    const context = searchRes.parsed.user_safety_context as { effective_allergens?: string[] } | undefined;
+    const excluded = context?.effective_allergens?.join(", ").replace(/_/g, " ");
+    const filterNote = excluded
+      ? "\n\n**Excluded " + excluded + "** based on menu records. For allergies, check ingredients and possible cross-contact with the restaurant."
+      : "";
     const recs: NluDishCandidate[] = [];
     const recDetails: Array<NluDishCandidate & { why?: string; totalInclGst?: number }> = [];
     for (const r of exact) {
@@ -935,7 +976,7 @@ export async function runGuidedFallbackTurn(
         ? `${typoNote}Since you want something **light & gentle**, I prioritized steamed / low-oil dishes (avoiding deep-fried items) in **${user.city}** whose total with GST fits within **₹${user.budget}**:`
         : wantsComfortIntro
           ? `${typoNote}Here are warm, **comforting homestyle** dishes in **${user.city}** matching your dietary lock and GST-inclusive budget:`
-          : `${typoNote}Here are **${user.diet.toUpperCase()}** options in **${user.city}** within **₹${cap}** including fees:`;
+          : `${typoNote}Here are ${topRecs.every(d => d.veg_type === "veg") ? "**vegetarian** " : ""}options in **${user.city}** within **₹${cap}** including fees:`;
 
       const list = topDetails
         .map(
@@ -947,8 +988,8 @@ export async function runGuidedFallbackTurn(
         .join("\n");
       writeReply(
         isTe
-          ? `**${user.city}** లో మీ నియమాలకు సరిపోయే వంటకాలు ఇవిగో:\n${list}\n\nకార్ట్‌కి చేర్చడానికి **"ఆర్డర్ 1"** అనండి, లేదా పోల్చండి!`
-          : `${introLine}\n${list}\n\nWould you like to compare these or narrow the search?`,
+          ? `**${user.city}** లో మీ నియమాలకు సరిపోయే వంటకాలు ఇవిగో:${filterNote}\n${list}\n\nకార్ట్‌కి చేర్చడానికి **"ఆర్డర్ 1"** అనండి, లేదా పోల్చండి!`
+          : `${introLine}${filterNote}\n\n${list}\n\nWould you like to compare these or narrow the search?`,
         false
       );
       return {
@@ -967,7 +1008,7 @@ export async function runGuidedFallbackTurn(
 
     const target = searchArgs.query || searchArgs.cuisine || "a dish";
     return {
-      ...clarify(`I couldn't find ${target} in ${user.city} matching your filters within ₹${cap}. Would you like to browse other dishes with the same budget and dietary restrictions?`,
+      ...clarify(`I couldn't find ${target} in ${user.city} matching your filters within ₹${cap}.${filterNote} Would you like to browse other dishes with the same budget and dietary restrictions?`,
         ["Show other dishes", "Try a different cuisine"]),
       memoryPatch: { recommendedDishes: [], activeConstraints: {}, pendingClarification: "broaden_search" },
     };

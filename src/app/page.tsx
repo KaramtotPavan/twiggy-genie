@@ -2191,7 +2191,7 @@ export default function HomePage() {
     }
   }
 
-  async function handleDirectAddDish(dishId: string) {
+  async function handleDirectAddDish(dishId: string, conversationId?: string | null) {
     const runAdd = async () => {
       const existingQty =
         cart?.items.find((i) => i.dish_id === dishId && i.added_by === "Self")
@@ -2200,6 +2200,7 @@ export default function HomePage() {
         method: "POST",
         body: JSON.stringify({
           dish_id: dishId,
+          conversation_id: conversationId ?? undefined,
           quantity: existingQty + 1,
           replace_restaurant: true,
         }),
@@ -4386,7 +4387,7 @@ export default function HomePage() {
                                   text={part.text}
                                   isUser={m.role === "user"}
                                   toolOutputs={toolOutputs}
-                                  onQuickAddDish={(dishId) => void handleDirectAddDish(dishId)}
+                                  onQuickAddDish={(dishId) => void handleDirectAddDish(dishId, activeConversationIdRef.current)}
                                   onApplyMealPlan={(items) => void handleApplyMealPlan(items)}
                                 />
                               );
@@ -5938,7 +5939,7 @@ export default function HomePage() {
                             isUser={m.role === "user"}
                             toolOutputs={toolOutputs}
                             onQuickAddDish={(dishId) =>
-                              void handleDirectAddDish(dishId)
+                              void handleDirectAddDish(dishId, activeConversationIdRef.current)
                             }
                             onApplyMealPlan={(items) =>
                               void handleApplyMealPlan(items)

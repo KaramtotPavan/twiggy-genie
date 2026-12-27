@@ -168,6 +168,36 @@ describe("Live Streamable HTTP /mcp & Zero-Trust Guardrail Integration", () => {
     }
   });
 
+  it("applies each profile allergen in search, validation and cart writes, including chat-only exclusions", async () => {
+    const allergens = ["peanut","dairy","tree_nut","gluten","soy","egg","shellfish"];
+    const token = await mintEvalToken({ diet: "nonveg", city: "Chennai", budget: 1500, allergens });
+    const conn = await createAuthedMcpClient(baseUrl, token);
+    try {
+      const search = parseToolJson(await conn.client.callTool({ name: "search_dishes", arguments: {} }));
+      const dishes = search.dishes as {allergens:string[]}[];
+      expect(dishes.length).toBeGreaterThan(0);
+      expect(dishes.every(d => !d.allergens.some(a => allergens.includes(a)))).toBe(true);
+      for (const allergen of allergens) {
+        const dish = await prisma.dish.findFirstOrThrow({where:{
+          restaurant:{ city:"Chennai", isOpen:true }, allergens:{has:allergen}, isAvailable:true,
+        }});
+        const args = {dish_id:dish.id, quantity:1};
+        const check = await conn.client.callTool({name:"validate_dietary_constraints",arguments:args});
+        expect(parseToolJson(check).is_safe).toBe(false);
+        const blocked = await conn.client.callTool({name:"add_to_cart",arguments:args});
+        expect(parseToolJson(blocked).error_code).toBe("ALLERGEN_BLOCKED");
+      }
+    } finally { await conn.close(); }
+    const other = await mintEvalToken({diet:"nonveg",city:"Bengaluru",allergens:[],budget:1500});
+    const session = await createAuthedMcpClient(baseUrl, other);
+    try {
+      for (const name of ["add_to_cart", "update_quantity"]) {
+        const blocked = await session.client.callTool({name,arguments:{dish_id:"D0010",quantity:1,exclude_allergens:["peanut"]}});
+        expect(parseToolJson(blocked).error_code).toBe("ALLERGEN_BLOCKED");
+      }
+    } finally { await session.close(); }
+  });
+
   it("sanitizes prompt injections, blocks peanut allergens, and blocks closed restaurants", async () => {
     const token = await mintEvalToken({
       diet: "non-veg",

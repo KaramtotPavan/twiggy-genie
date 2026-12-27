@@ -668,7 +668,21 @@ export function createApiRouter() {
     "/cart/items",
     requireAuth,
     asyncHandler(async (req, res) => {
-      const result = await addToCart(req.userId!, req.body ?? {}, "Self");
+      const input = { ...req.body };
+      // Recheck older recommendation cards against the latest saved chat exclusions.
+      if (input.conversation_id) {
+        const id = z.string().min(1).parse(input.conversation_id);
+        const chat = await prisma.conversation.findFirst({
+          where: { id, userId: req.userId! }, select: { memoryJson: true },
+        });
+        if (!chat) throw new ValidationError("Conversation not found.", "NOT_FOUND", 404);
+        const memory = chat.memoryJson as { limits?: { exclude_allergens?: string[] } } | null;
+        input.exclude_allergens = [
+          ...(memory?.limits?.exclude_allergens ?? []),
+          ...z.array(z.string()).optional().parse(input.exclude_allergens) ?? [],
+        ];
+      }
+      const result = await addToCart(req.userId!, input, "Self");
       res.json(result);
     })
   );
