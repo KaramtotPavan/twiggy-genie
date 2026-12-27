@@ -219,7 +219,7 @@ interface CatalogRestaurantItem {
   matching_dishes: CatalogMenuDish[];
 }
 
-type ActiveTab = "delivery" | "chat" | "orders" | "support";
+type ActiveTab = "delivery" | "chat" | "group" | "orders" | "support";
 
 export default function HomePage() {
   const [token, setToken] = useState<string | null>(null);
@@ -290,6 +290,7 @@ export default function HomePage() {
     dietary_notes: string | null;
   }>({ preferred_cuisines: [], preferred_spice: null, dietary_notes: null });
   const [uiNotice, setUiNotice] = useState<string | null>(null);
+  const [creatingInvite, setCreatingInvite] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [showProfileEditor, setShowProfileEditor] = useState(false);
@@ -2280,22 +2281,31 @@ export default function HomePage() {
     }
   }
 
+  async function copyInvite(url: string) {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 2500);
+    } catch {
+      setCopiedLink(false);
+      setUiNotice("Select the invite link and copy it manually.");
+    }
+  }
+
   async function handleShareGroup() {
+    if (creatingInvite) return;
+    setCreatingInvite(true);
     try {
       const res = await apiFetch<{ share_code: string }>("/api/group-cart/share", {
         method: "POST",
       });
       await refreshAllState();
-      const url = `${window.location.origin}/group/${res.share_code}`;
-      await navigator.clipboard?.writeText(url).catch(() => undefined);
-      setCopiedLink(true);
-      setUiNotice(`Group link active: ${url} (open it in a 2nd tab as a friend!)`);
-      setCartOpen(true);
-      setTimeout(() => setCopiedLink(false), 2500);
+      setUiNotice("Group invite ready. Share it only with friends you want to join.");
+      if (activeTab !== "group") await copyInvite(window.location.origin + "/group/" + res.share_code);
     } catch (err) {
-      setUiNotice(
-        err instanceof Error ? err.message : "Failed to generate group link"
-      );
+      setUiNotice(err instanceof Error ? err.message : "Failed to generate group link");
+    } finally {
+      setCreatingInvite(false);
     }
   }
 
@@ -2320,13 +2330,12 @@ export default function HomePage() {
 
   async function handleRotateGroupLink() {
     try {
-      const res = await apiFetch<{ share_code: string }>("/api/group-cart/rotate", {
+      await apiFetch("/api/group-cart/rotate", {
         method: "POST",
       });
       await refreshAllState();
-      const url = `${window.location.origin}/group/${res.share_code}`;
-      await navigator.clipboard?.writeText(url).catch(() => undefined);
-      setUiNotice(`Rotated group link (prior link invalidated): ${url}`);
+      setCopiedLink(false);
+      setUiNotice("Invite replaced. The old link no longer works.");
     } catch (err) {
       setUiNotice(err instanceof Error ? err.message : "Failed to rotate link");
     }
@@ -2336,7 +2345,8 @@ export default function HomePage() {
     try {
       await apiFetch("/api/group-cart/share", { method: "DELETE" });
       await refreshAllState();
-      setUiNotice("Public group link revoked.");
+      setCopiedLink(false);
+      setUiNotice("Group invite revoked.");
     } catch (err) {
       setUiNotice(err instanceof Error ? err.message : "Failed to revoke link");
     }
@@ -3357,11 +3367,12 @@ export default function HomePage() {
                 </div>
               )}
 
-            {/* 4-Tab Service Navigation (Clean Consumer Interface) */}
-            <nav aria-label="Main" className="store-nav grid grid-cols-4 gap-2 rounded-2xl border border-indigo-100 bg-white p-1.5 text-xs shadow-sm">
+            {/* Main navigation */}
+            <nav aria-label="Main" className="store-nav grid grid-cols-5 gap-2 rounded-2xl border border-indigo-100 bg-white p-1.5 text-xs shadow-sm">
               {[
                 { id: "delivery" as const, label: "Food Delivery", Icon: Store, hasLiveDot: false },
                 { id: "chat" as const, label: "Genie AI", Icon: Sparkles, hasLiveDot: false },
+                { id: "group" as const, label: "Group Order", Icon: Users, hasLiveDot: Boolean(groupUrl) },
                 {
                   id: "orders" as const,
                   label: activeInFlightOrder
@@ -3393,7 +3404,7 @@ export default function HomePage() {
                   >
                     <Icon className="h-3.5 w-3.5 shrink-0" />
                     <span className="hidden sm:inline">{label}</span>
-                    <span className="sm:hidden">{{delivery:"Food",chat:"Genie AI",orders:activeInFlightOrder?"Track":"Orders",support:"Support"}[id]}</span>
+                    <span className="sm:hidden">{{delivery:"Food",chat:"Genie AI",group:"Group",orders:activeInFlightOrder?"Track":"Orders",support:"Support"}[id]}</span>
                     {hasLiveDot && (
                       <span
                         className={`h-2 w-2 shrink-0 animate-pulse rounded-full ${
@@ -3405,6 +3416,52 @@ export default function HomePage() {
                 );
               })}
             </nav>
+
+            {activeTab === "group" && (
+              <section aria-labelledby="group-heading" className="rounded-2xl border border-indigo-100 bg-white p-5 shadow-sm sm:p-8">
+                <div className="mx-auto max-w-xl">
+                  <div className="mb-4 inline-flex rounded-2xl bg-indigo-50 p-3 text-indigo-700">
+                    <Users aria-hidden="true" className="h-6 w-6" />
+                  </div>
+                  <h2 id="group-heading" className="text-2xl font-extrabold text-slate-900">Group Order</h2>
+                  <p className="mt-2 text-sm leading-6 text-slate-600">
+                    Invite friends to add dishes to your cart. Everyone signs in, and you review the total before placing the order.
+                  </p>
+                  <div className="my-5 rounded-xl border border-teal-200 bg-teal-50 p-4 text-sm text-teal-800">
+                    <strong>Shared dietary preferences</strong>
+                    <p className="mt-1">The strictest diet and everyone’s allergens apply to the group.</p>
+                    {groupUrl && cart && (
+                      <p className="mt-2 break-words font-semibold">
+                        {cart.effective_group_constraints.participants.map(p => p.guest_name).join(" · ")}
+                      </p>
+                    )}
+                  </div>
+                  {groupUrl ? (
+                    <>
+                      <label className="text-sm font-bold text-slate-700" htmlFor="group-invite">Invite link</label>
+                      <input id="group-invite" readOnly value={groupUrl} onFocus={e => e.target.select()}
+                        className="mb-3 mt-2 w-full rounded-xl border border-indigo-100 bg-slate-50 p-3 text-sm text-slate-800" />
+                      <div className="flex flex-wrap gap-3">
+                        <button type="button" className="rounded-xl bg-indigo-600 px-5 py-3 text-sm font-bold text-white hover:bg-indigo-700" onClick={() => void copyInvite(groupUrl)}>
+                          {copiedLink ? "Link copied" : "Copy invite link"}
+                        </button>
+                        <button type="button" className="rounded-xl border border-indigo-200 px-5 py-3 text-sm font-bold text-indigo-700" onClick={() => setCartOpen(true)}>
+                          View cart ({totalCartItems})
+                        </button>
+                      </div>
+                      <div className="mt-4 flex flex-wrap gap-5 text-sm font-semibold">
+                        <button type="button" className="py-2 text-indigo-700" onClick={handleRotateGroupLink}>Replace link</button>
+                        <button type="button" className="py-2 text-rose-700" onClick={handleRevokeGroupLink}>Revoke link</button>
+                      </div>
+                    </>
+                  ) : (
+                    <button type="button" disabled={creatingInvite} className="rounded-xl bg-indigo-600 px-5 py-3 text-sm font-bold text-white hover:bg-indigo-700 disabled:opacity-60" onClick={handleShareGroup}>
+                      {creatingInvite ? "Creating link…" : "Create invite link"}
+                    </button>
+                  )}
+                </div>
+              </section>
+            )}
 
             {/* ==================== TAB 1: FOOD DELIVERY ==================== */}
             {activeTab === "delivery" && (
@@ -3952,14 +4009,14 @@ export default function HomePage() {
                                   dishes ({expandedMenu.filtered_unsafe_count}{" "}
                                   blocked by your active safety profile)
                                 </div>
-                                <div className="grid max-h-80 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-2">
+                                <div className="menu-list grid max-h-80 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-2">
                                   {expandedMenu.dishes.map((dish) => (
                                     <div
                                       key={dish.dish_id}
                                       className={`flex items-center justify-between gap-3 rounded-2xl border p-3 ${
                                         dish.safe_for_cart === false
                                           ? "border-rose-200 bg-rose-50/70"
-                                          : "border-indigo-100 bg-[#F5F7FF]/60"
+                                          : "border-indigo-100 bg-slate-50"
                                       }`}
                                     >
                                       <div className="min-w-0 flex-1">
@@ -3984,7 +4041,7 @@ export default function HomePage() {
                                           </span>{" "}
                                           · {dish.delivery_eta_minutes}m
                                         </div>
-                                        <div className="text-[10px] text-slate-500">
+                                        <div className="mt-1 text-xs leading-5 text-slate-600">
                                           Spice {dish.spice_level}/5
                                           {dish.nutrition
                                             ? ` · ${dish.nutrition.calories_kcal} kcal · ${dish.nutrition.protein_g}g protein`
@@ -5051,11 +5108,12 @@ export default function HomePage() {
                 )}
                 <button
                   type="button"
+                  disabled={creatingInvite}
                   onClick={handleShareGroup}
                   className="inline-flex items-center gap-1 rounded-full border border-indigo-300 bg-indigo-50 px-2.5 py-1 text-[11px] font-bold text-indigo-700 hover:bg-indigo-100"
                 >
                   <Users className="h-3.5 w-3.5" />
-                  {cart?.share_code ? "Group Active" : "Share Group"}
+                  {cart?.share_code ? "Copy invite" : "Share Group"}
                 </button>
                 <button
                   type="button"
@@ -5078,11 +5136,7 @@ export default function HomePage() {
                   <div className="flex items-center gap-1">
                     <button
                       type="button"
-                      onClick={() => {
-                        void navigator.clipboard?.writeText(groupUrl);
-                        setCopiedLink(true);
-                        setTimeout(() => setCopiedLink(false), 2000);
-                      }}
+                      onClick={() => void copyInvite(groupUrl)}
                       className="rounded-lg bg-white p-1 text-teal-700 shadow-sm"
                       title="Copy Group Link"
                     >

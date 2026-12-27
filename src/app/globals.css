@@ -371,3 +371,15 @@ html.dark .cuisine-list button[aria-pressed=true] {border-color:#a5b4fc;}
 @media(max-width:639px){
   .store-main:has(.genie-panel) {min-height:calc(100dvh - 101px);}
 }
+
+html.dark .menu-list {
+  color-scheme: dark;
+  scrollbar-color: #52618b #131a2e;
+}
+@media (min-width: 640px) and (max-width: 900px) {
+  .store-nav button { flex-direction: column; font-size: 12px; padding-inline: 2px; position: relative; }
+  .store-nav .animate-pulse { position: absolute; top: 8px; right: 8px; }
+}
+@media (max-width: 359px) {
+  .store-nav button { font-size: 10px; }
+}
