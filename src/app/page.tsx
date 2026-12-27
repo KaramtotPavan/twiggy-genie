@@ -420,7 +420,6 @@ export default function HomePage() {
     reason: string | null;
   } | null>(null);
   const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
-  const [expandedTraceIds, setExpandedTraceIds] = useState<Record<string, boolean>>({});
   const chatInputRef = useRef<HTMLInputElement | null>(null);
   const [audioDevices, setAudioDevices] = useState<Array<{ deviceId: string; label: string }>>([]);
   const [selectedMicId, setSelectedMicId] = useState<string>("");
@@ -4363,7 +4362,6 @@ export default function HomePage() {
                         !out?.isError
                       );
                     });
-                    const showTrace = Boolean(expandedTraceIds[m.id]);
 
                     return (
                       <div
@@ -4431,39 +4429,6 @@ export default function HomePage() {
                                   Action finalized (retry disabled to prevent duplicates)
                                 </span>
                               )}
-
-                              {toolOutputs.length > 0 && (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setExpandedTraceIds((prev) => ({
-                                      ...prev,
-                                      [m.id]: !prev[m.id],
-                                    }))
-                                  }
-                                  className="ml-auto inline-flex items-center gap-1 rounded-md border border-indigo-100 bg-[#F5F7FF] px-2 py-0.5 text-[10px] font-semibold text-indigo-700 hover:bg-indigo-100"
-                                >
-                                  {showTrace ? (
-                                    <ChevronUp className="h-3 w-3" />
-                                  ) : (
-                                    <ChevronDown className="h-3 w-3" />
-                                  )}
-                                  Engineering Tool Trace ({toolOutputs.length})
-                                </button>
-                              )}
-                            </div>
-                          )}
-
-                          {showTrace && toolOutputs.length > 0 && (
-                            <div className="mt-2 space-y-1.5 rounded-xl border border-slate-200 bg-slate-900 p-2.5 text-[10px] font-mono text-slate-200">
-                              {toolOutputs.map((t, tidx) => (
-                                <div key={`${m.id}-tr-${tidx}`} className="border-b border-slate-800 pb-1 last:border-b-0 last:pb-0">
-                                  <div className="font-bold text-teal-300">/mcp::{t.toolName}</div>
-                                  <pre className="mt-0.5 max-h-28 overflow-auto whitespace-pre-wrap text-[10px] text-slate-300">
-                                    {JSON.stringify(t.output, null, 2)}
-                                  </pre>
-                                </div>
-                              ))}
                             </div>
                           )}
                         </div>
