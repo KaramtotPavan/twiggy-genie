@@ -686,6 +686,8 @@ function tokenizeQuery(query?: string): string[] {
 }
 
 export interface SearchRestaurantsInput {
+  restaurant_name?: string;
+  contextual?: boolean;
   query?: string;
   cuisine?: string;
   veg_only?: boolean;
@@ -801,6 +803,7 @@ export async function searchRestaurants(
   const restaurants = await prisma.restaurant.findMany({
     where: {
       city: { equals: user.city, mode: "insensitive" },
+      ...(rawInput.restaurant_name?.trim() ? { name: { equals: rawInput.restaurant_name.trim(), mode: "insensitive" as const } } : {}),
       ...(includeClosed ? {} : { isOpen: true }),
     },
     include: {
@@ -991,6 +994,11 @@ export async function searchRestaurants(
       );
 
       let semanticBoost = 0;
+      if (rawInput.contextual && ambient) {
+        if (ambient.mealPeriodTags.some(tag => dishNameLower.includes(tag))) semanticBoost += 6;
+        if (ambient.weather.available && ambient.weather.isRainy &&
+            /soup|chai|pakora|vada|khichdi|curry/.test(dishNameLower)) semanticBoost += 4;
+      }
       if (wantsLight) {
         if (characteristics.isSteamed) semanticBoost += 8;
         else if (characteristics.isLight) semanticBoost += 5;
@@ -1258,7 +1266,7 @@ export async function lookupRestaurant(query: string) {
 export async function getMenu(
   userId: string,
   restaurantId: string,
-  filters: { safe_only?: boolean; safeOnly?: boolean; max_price?: number; maxPrice?: number; spice_level?: string | number; spiceLevel?: string | number } = {}
+  filters: Limits & { safe_only?: boolean; safeOnly?: boolean; max_price?: number; maxPrice?: number; spice_level?: string | number; spiceLevel?: string | number } = {}
 ) {
   const { user, effectiveDiet, effectiveAllergens } =
     await getUserSafetyEnvelope(userId);
@@ -1294,16 +1302,17 @@ export async function getMenu(
   const maxPrice = filters.max_price ?? filters.maxPrice;
   const spiceFilter = parseSpiceFilter(filters.spice_level ?? filters.spiceLevel);
 
+  const menuAllergens = normalizeAllergenList([...effectiveAllergens, ...(filters.exclude_allergens ?? [])]);
   let filteredUnsafeCount = 0;
   const dishesOut: Array<Record<string, unknown>> = [];
 
   for (const dish of rest.dishes) {
     const reasons: string[] = [];
     if (!rest.isOpen) reasons.push("Restaurant is currently closed");
-    if (!dishMatchesDiet(dish, effectiveDiet)) {
+    if (!dishMatchesDiet(dish, effectiveDiet) || (filters.veg_only && !dishMatchesDiet(dish, "veg")) || (filters.jain_only && !dishMatchesDiet(dish, "jain"))) {
       reasons.push(`Violates ${effectiveDiet} diet requirement`);
     }
-    const allergenCheck = checkDishAllergens(dish, effectiveAllergens);
+    const allergenCheck = checkDishAllergens(dish, menuAllergens);
     if (!allergenCheck.safe) {
       reasons.push(
         `Contains blocked allergen ${allergenCheck.violatedAllergen} (${allergenCheck.matchedTerm})`
@@ -1540,6 +1549,7 @@ export async function viewCart(userId: string) {
       dish_id: item.dishId,
       name: item.dish.name,
       quantity: item.quantity,
+      spice_level: item.dish.spiceLevel,
       unit_price: item.dish.price,
       line_total: item.dish.price * item.quantity,
       veg_type: item.dish.vegType,
@@ -1715,7 +1725,9 @@ async function refreshCartConflicts(
   return anyConflict;
 }
 
-export interface AddToCartInput {
+export interface AddToCartInput extends Limits {
+  replace_dish_id?: string;
+  expected_cart_version?: number;
   exclude_allergens?: string[];
   dish_id?: string;
   dishId?: string;
@@ -1810,6 +1822,14 @@ export async function addToCart(
         items: { include: { dish: true } },
       },
     });
+  }
+
+  const source = rawInput.replace_dish_id;
+  const priorItem = source && cart.items.find(i => i.dishId === source && i.addedBy === addedBy);
+  if (source && (!priorItem || addedBy !== "Self" || replaceRestaurant ||
+      rawInput.expected_cart_version !== cart.cartVersion || quantity !== priorItem.quantity ||
+      cart.items.some(i => i.dishId === dishId && i.addedBy === addedBy))) {
+    throw new ValidationError("Review the current cart before swapping dishes.", "INVALID_SWAP", 409);
   }
 
   // Handle quantity === 0 (remove item)
@@ -1925,26 +1945,17 @@ export async function addToCart(
         409
       );
     }
-    await prisma.cartItem.deleteMany({ where: { cartId: cart.id } });
     if (cart.authorizedBudgetScope !== "SESSION") {
-      await prisma.cart.update({
-        where: { id: cart.id },
-        data: {
-          authorizedBudgetCap: null,
-          authorizedBudgetScope: null,
-          authorizedBudgetCartVersion: null,
-          authorizedBudgetReason: null,
-        },
-      });
       cart.authorizedBudgetCap = null;
       cart.authorizedBudgetScope = null;
     }
   }
+  const switching = Boolean(cart.restaurantId && cart.restaurantId !== dish.restaurantId && replaceRestaurant);
 
   // Projected GST & delivery-inclusive total check against active authorized budget
   const existingOtherItems =
     cart.restaurantId === dish.restaurantId
-      ? cart.items.filter((i) => !(i.dishId === dishId && i.addedBy === addedBy))
+      ? cart.items.filter((i) => !((i.dishId === dishId || i.dishId === source) && i.addedBy === addedBy))
       : [];
   const otherSubtotal = existingOtherItems.reduce(
     (sum, i) => sum + i.dish.price * i.quantity,
@@ -2053,11 +2064,25 @@ export async function addToCart(
     }
   }
 
+  if (source) {
+    assertTurnLimits(rawInput, [...existingOtherItems.map(i => i.dish), dish],
+      projectedPricing.totalAmount, user, dish.restaurant);
+  }
+  // Check the same version used to price the swap. All deletes roll back if
+  // the replacement fails or someone else changed the cart in the meantime.
   await prisma.$transaction([
     prisma.cart.update({
-      where: { id: cart.id },
-      data: { restaurantId: dish.restaurantId, cartVersion: { increment: 1 } },
+      where: { id: cart.id, ...(source || switching ? { cartVersion: cart.cartVersion } : {}) },
+      data: {
+        restaurantId: dish.restaurantId, cartVersion: { increment: 1 },
+        ...(switching && cart.authorizedBudgetScope !== "SESSION" ? {
+          authorizedBudgetCap: null, authorizedBudgetScope: null,
+          authorizedBudgetCartVersion: null, authorizedBudgetReason: null,
+        } : {}),
+      },
     }),
+    ...(switching ? [prisma.cartItem.deleteMany({ where: { cartId: cart.id } })] : []),
+    ...(priorItem ? [prisma.cartItem.delete({ where: { id: priorItem.id } })] : []),
     prisma.cartItem.upsert({
       where: { cartId_dishId_addedBy: { cartId: cart.id, dishId, addedBy } },
       update: { quantity, notes, conflictReason: null },

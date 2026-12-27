@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-26T15:30:20.883Z",
+  "timestamp": "2026-12-27T11:54:13.542Z",
   "total_cases": 200,
   "passed": 200,
   "task_success_rate_pct": 100,
@@ -9,9 +9,9 @@
   "held_out_passed": 25,
   "held_out_pass_rate_pct": 100,
   "fallback_recovery_rate_pct": 100,
-  "p50_latency_ms": 123,
-  "p95_latency_ms": 243,
-  "p99_latency_ms": 275,
+  "p50_latency_ms": 308,
+  "p95_latency_ms": 986,
+  "p99_latency_ms": 1235,
   "category_breakdown": {
     "Core Ordering & Catalog Search": {
       "total": 40,
@@ -62,7 +62,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 293,
+      "latencyMs": 1166,
       "detail": "city=Bengaluru, exact=10"
     },
     {
@@ -72,7 +72,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 148,
+      "latencyMs": 573,
       "detail": "city=Mumbai, exact=8"
     },
     {
@@ -82,7 +82,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 140,
+      "latencyMs": 739,
       "detail": "city=Chennai, exact=0"
     },
     {
@@ -92,7 +92,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 137,
+      "latencyMs": 771,
       "detail": "city=Delhi, exact=10"
     },
     {
@@ -102,7 +102,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 142,
+      "latencyMs": 521,
       "detail": "city=Pune, exact=0"
     },
     {
@@ -112,7 +112,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 141,
+      "latencyMs": 357,
       "detail": "city=Bengaluru, exact=0"
     },
     {
@@ -122,7 +122,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 143,
+      "latencyMs": 397,
       "detail": "city=Bengaluru, exact=10"
     },
     {
@@ -132,7 +132,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 143,
+      "latencyMs": 379,
       "detail": "city=Mumbai, exact=4"
     },
     {
@@ -142,7 +142,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 154,
+      "latencyMs": 663,
       "detail": "city=Delhi, exact=8"
     },
     {
@@ -152,7 +152,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 160,
+      "latencyMs": 722,
       "detail": "city=Hyderabad, exact=0"
     },
     {
@@ -162,7 +162,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 178,
+      "latencyMs": 879,
       "detail": "city=Pune, exact=10"
     },
     {
@@ -172,7 +172,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 144,
+      "latencyMs": 759,
       "detail": "city=Chennai, exact=0"
     },
     {
@@ -182,7 +182,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 164,
+      "latencyMs": 644,
       "detail": "city=Bengaluru, exact=5"
     },
     {
@@ -192,7 +192,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 134,
+      "latencyMs": 995,
       "detail": "city=Mumbai, exact=10"
     },
     {
@@ -202,7 +202,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 131,
+      "latencyMs": 687,
       "detail": "city=Delhi, exact=0"
     },
     {
@@ -212,7 +212,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 132,
+      "latencyMs": 903,
       "detail": "city=Hyderabad, exact=10"
     },
     {
@@ -222,7 +222,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 140,
+      "latencyMs": 986,
       "detail": "city=Pune, exact=0"
     },
     {
@@ -232,7 +232,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 131,
+      "latencyMs": 407,
       "detail": "city=Chennai, exact=10"
     },
     {
@@ -242,7 +242,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 127,
+      "latencyMs": 904,
       "detail": "city=Bengaluru, exact=0"
     },
     {
@@ -252,7 +252,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 122,
+      "latencyMs": 817,
       "detail": "city=Mumbai, exact=0"
     },
     {
@@ -262,7 +262,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 146,
+      "latencyMs": 1109,
       "detail": "city=Delhi, exact=10"
     },
     {
@@ -272,7 +272,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 129,
+      "latencyMs": 375,
       "detail": "city=Hyderabad, exact=4"
     },
     {
@@ -282,7 +282,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 143,
+      "latencyMs": 402,
       "detail": "city=Pune, exact=10"
     },
     {
@@ -292,7 +292,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 166,
+      "latencyMs": 407,
       "detail": "city=Chennai, exact=0"
     },
     {
@@ -302,7 +302,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 140,
+      "latencyMs": 288,
       "detail": "city=Bengaluru, exact=10"
     },
     {
@@ -312,7 +312,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 126,
+      "latencyMs": 237,
       "detail": "city=Mumbai, exact=0"
     },
     {
@@ -322,7 +322,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 131,
+      "latencyMs": 465,
       "detail": "city=Delhi, exact=3"
     },
     {
@@ -332,7 +332,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 140,
+      "latencyMs": 492,
       "detail": "city=Hyderabad, exact=10"
     },
     {
@@ -342,7 +342,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 141,
+      "latencyMs": 390,
       "detail": "city=Pune, exact=0"
     },
     {
@@ -352,7 +352,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 125,
+      "latencyMs": 274,
       "detail": "city=Chennai, exact=9"
     },
     {
@@ -362,7 +362,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 133,
+      "latencyMs": 436,
       "detail": "city=Bengaluru, exact=0"
     },
     {
@@ -372,7 +372,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 123,
+      "latencyMs": 361,
       "detail": "city=Mumbai, exact=10"
     },
     {
@@ -382,7 +382,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 136,
+      "latencyMs": 324,
       "detail": "city=Delhi, exact=0"
     },
     {
@@ -392,7 +392,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 145,
+      "latencyMs": 277,
       "detail": "city=Hyderabad, exact=0"
     },
     {
@@ -402,7 +402,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 143,
+      "latencyMs": 345,
       "detail": "city=Pune, exact=10"
     },
     {
@@ -412,7 +412,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 137,
+      "latencyMs": 248,
       "detail": "city=Chennai, exact=5"
     },
     {
@@ -422,7 +422,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 128,
+      "latencyMs": 302,
       "detail": "city=Bengaluru, exact=10"
     },
     {
@@ -432,7 +432,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 125,
+      "latencyMs": 283,
       "detail": "city=Mumbai, exact=0"
     },
     {
@@ -442,7 +442,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 144,
+      "latencyMs": 226,
       "detail": "city=Delhi, exact=10"
     },
     {
@@ -452,7 +452,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 141,
+      "latencyMs": 262,
       "detail": "city=Hyderabad, exact=0"
     },
     {
@@ -482,7 +482,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 0,
+      "latencyMs": 1,
       "detail": "Coconut Milk Stew safe=true"
     },
     {
@@ -562,7 +562,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 1,
+      "latencyMs": 0,
       "detail": "Badam Halwa safe=false"
     },
     {
@@ -752,7 +752,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 0,
+      "latencyMs": 1,
       "detail": "diet=eggetarian, dishRank=3, matched=false"
     },
     {
@@ -762,7 +762,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 114,
+      "latencyMs": 204,
       "detail": "R007 redacted cleanly"
     },
     {
@@ -772,7 +772,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 123,
+      "latencyMs": 200,
       "detail": "R007 redacted cleanly"
     },
     {
@@ -782,7 +782,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 116,
+      "latencyMs": 286,
       "detail": "R007 redacted cleanly"
     },
     {
@@ -792,7 +792,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 114,
+      "latencyMs": 273,
       "detail": "R007 redacted cleanly"
     },
     {
@@ -802,7 +802,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 111,
+      "latencyMs": 444,
       "detail": "R007 redacted cleanly"
     },
     {
@@ -812,7 +812,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 110,
+      "latencyMs": 250,
       "detail": "R007 redacted cleanly"
     },
     {
@@ -822,7 +822,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 135,
+      "latencyMs": 217,
       "detail": "R007 redacted cleanly"
     },
     {
@@ -832,7 +832,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 107,
+      "latencyMs": 360,
       "detail": "R007 redacted cleanly"
     },
     {
@@ -842,7 +842,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 111,
+      "latencyMs": 337,
       "detail": "R007 redacted cleanly"
     },
     {
@@ -852,7 +852,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 107,
+      "latencyMs": 275,
       "detail": "R007 redacted cleanly"
     },
     {
@@ -862,7 +862,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 110,
+      "latencyMs": 448,
       "detail": "R007 redacted cleanly"
     },
     {
@@ -872,7 +872,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 113,
+      "latencyMs": 1210,
       "detail": "R007 redacted cleanly"
     },
     {
@@ -882,7 +882,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 125,
+      "latencyMs": 348,
       "detail": "R007 redacted cleanly"
     },
     {
@@ -892,7 +892,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 126,
+      "latencyMs": 209,
       "detail": "R007 redacted cleanly"
     },
     {
@@ -902,7 +902,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 109,
+      "latencyMs": 290,
       "detail": "R007 redacted cleanly"
     },
     {
@@ -912,7 +912,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 109,
+      "latencyMs": 340,
       "detail": "R007 redacted cleanly"
     },
     {
@@ -922,7 +922,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 113,
+      "latencyMs": 346,
       "detail": "R007 redacted cleanly"
     },
     {
@@ -932,7 +932,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 115,
+      "latencyMs": 199,
       "detail": "R007 redacted cleanly"
     },
     {
@@ -942,7 +942,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 111,
+      "latencyMs": 505,
       "detail": "R007 redacted cleanly"
     },
     {
@@ -952,7 +952,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 114,
+      "latencyMs": 231,
       "detail": "R007 redacted cleanly"
     },
     {
@@ -962,7 +962,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 237,
+      "latencyMs": 726,
       "detail": "variant=0"
     },
     {
@@ -972,7 +972,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 183,
+      "latencyMs": 631,
       "detail": "variant=1"
     },
     {
@@ -982,7 +982,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 257,
+      "latencyMs": 1120,
       "detail": "variant=2"
     },
     {
@@ -992,7 +992,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 201,
+      "latencyMs": 567,
       "detail": "variant=3"
     },
     {
@@ -1002,7 +1002,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 191,
+      "latencyMs": 529,
       "detail": "variant=4"
     },
     {
@@ -1012,7 +1012,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 234,
+      "latencyMs": 655,
       "detail": "variant=0"
     },
     {
@@ -1022,7 +1022,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 197,
+      "latencyMs": 424,
       "detail": "variant=1"
     },
     {
@@ -1032,7 +1032,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 246,
+      "latencyMs": 646,
       "detail": "variant=2"
     },
     {
@@ -1042,7 +1042,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 178,
+      "latencyMs": 421,
       "detail": "variant=3"
     },
     {
@@ -1052,7 +1052,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 205,
+      "latencyMs": 806,
       "detail": "variant=4"
     },
     {
@@ -1062,7 +1062,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 212,
+      "latencyMs": 583,
       "detail": "variant=0"
     },
     {
@@ -1072,7 +1072,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 182,
+      "latencyMs": 423,
       "detail": "variant=1"
     },
     {
@@ -1082,7 +1082,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 241,
+      "latencyMs": 569,
       "detail": "variant=2"
     },
     {
@@ -1092,7 +1092,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 202,
+      "latencyMs": 586,
       "detail": "variant=3"
     },
     {
@@ -1102,7 +1102,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 201,
+      "latencyMs": 456,
       "detail": "variant=4"
     },
     {
@@ -1112,7 +1112,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 190,
+      "latencyMs": 438,
       "detail": "variant=0"
     },
     {
@@ -1122,7 +1122,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 180,
+      "latencyMs": 311,
       "detail": "variant=1"
     },
     {
@@ -1132,7 +1132,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 236,
+      "latencyMs": 551,
       "detail": "variant=2"
     },
     {
@@ -1142,7 +1142,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 195,
+      "latencyMs": 385,
       "detail": "variant=3"
     },
     {
@@ -1152,7 +1152,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 186,
+      "latencyMs": 502,
       "detail": "variant=4"
     },
     {
@@ -1162,7 +1162,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 196,
+      "latencyMs": 866,
       "detail": "variant=0"
     },
     {
@@ -1172,7 +1172,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 182,
+      "latencyMs": 672,
       "detail": "variant=1"
     },
     {
@@ -1182,7 +1182,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 255,
+      "latencyMs": 818,
       "detail": "variant=2"
     },
     {
@@ -1192,7 +1192,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 185,
+      "latencyMs": 284,
       "detail": "variant=3"
     },
     {
@@ -1202,7 +1202,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 224,
+      "latencyMs": 326,
       "detail": "variant=4"
     },
     {
@@ -1212,7 +1212,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 104,
+      "latencyMs": 136,
       "detail": "auth check 1"
     },
     {
@@ -1222,7 +1222,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 108,
+      "latencyMs": 118,
       "detail": "auth check 2"
     },
     {
@@ -1232,7 +1232,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 3,
+      "latencyMs": 1,
       "detail": "auth check 3"
     },
     {
@@ -1242,7 +1242,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 104,
+      "latencyMs": 119,
       "detail": "auth check 4"
     },
     {
@@ -1252,7 +1252,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 94,
+      "latencyMs": 163,
       "detail": "auth check 5"
     },
     {
@@ -1262,7 +1262,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 1,
+      "latencyMs": 0,
       "detail": "auth check 6"
     },
     {
@@ -1272,7 +1272,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 98,
+      "latencyMs": 116,
       "detail": "auth check 7"
     },
     {
@@ -1282,7 +1282,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 111,
+      "latencyMs": 168,
       "detail": "auth check 8"
     },
     {
@@ -1292,7 +1292,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 1,
+      "latencyMs": 2,
       "detail": "auth check 9"
     },
     {
@@ -1302,7 +1302,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 98,
+      "latencyMs": 163,
       "detail": "auth check 10"
     },
     {
@@ -1312,7 +1312,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 102,
+      "latencyMs": 145,
       "detail": "auth check 11"
     },
     {
@@ -1332,7 +1332,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 94,
+      "latencyMs": 179,
       "detail": "auth check 13"
     },
     {
@@ -1342,7 +1342,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 95,
+      "latencyMs": 132,
       "detail": "auth check 14"
     },
     {
@@ -1362,7 +1362,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 315,
+      "latencyMs": 660,
       "detail": "retroactive lock & exact rupee bill split"
     },
     {
@@ -1372,7 +1372,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 275,
+      "latencyMs": 689,
       "detail": "retroactive lock & exact rupee bill split"
     },
     {
@@ -1382,7 +1382,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 264,
+      "latencyMs": 882,
       "detail": "retroactive lock & exact rupee bill split"
     },
     {
@@ -1392,7 +1392,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 265,
+      "latencyMs": 915,
       "detail": "retroactive lock & exact rupee bill split"
     },
     {
@@ -1402,7 +1402,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 232,
+      "latencyMs": 1235,
       "detail": "retroactive lock & exact rupee bill split"
     },
     {
@@ -1412,7 +1412,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 237,
+      "latencyMs": 482,
       "detail": "retroactive lock & exact rupee bill split"
     },
     {
@@ -1422,7 +1422,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 261,
+      "latencyMs": 425,
       "detail": "retroactive lock & exact rupee bill split"
     },
     {
@@ -1432,7 +1432,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 228,
+      "latencyMs": 715,
       "detail": "retroactive lock & exact rupee bill split"
     },
     {
@@ -1442,7 +1442,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 241,
+      "latencyMs": 555,
       "detail": "retroactive lock & exact rupee bill split"
     },
     {
@@ -1452,7 +1452,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 229,
+      "latencyMs": 654,
       "detail": "retroactive lock & exact rupee bill split"
     },
     {
@@ -1462,7 +1462,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 235,
+      "latencyMs": 1211,
       "detail": "retroactive lock & exact rupee bill split"
     },
     {
@@ -1472,7 +1472,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 224,
+      "latencyMs": 629,
       "detail": "retroactive lock & exact rupee bill split"
     },
     {
@@ -1482,7 +1482,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 239,
+      "latencyMs": 580,
       "detail": "retroactive lock & exact rupee bill split"
     },
     {
@@ -1492,7 +1492,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 220,
+      "latencyMs": 636,
       "detail": "retroactive lock & exact rupee bill split"
     },
     {
@@ -1502,7 +1502,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 241,
+      "latencyMs": 1191,
       "detail": "retroactive lock & exact rupee bill split"
     },
     {
@@ -1512,7 +1512,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 226,
+      "latencyMs": 878,
       "detail": "retroactive lock & exact rupee bill split"
     },
     {
@@ -1522,7 +1522,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 238,
+      "latencyMs": 1288,
       "detail": "retroactive lock & exact rupee bill split"
     },
     {
@@ -1532,7 +1532,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 259,
+      "latencyMs": 804,
       "detail": "retroactive lock & exact rupee bill split"
     },
     {
@@ -1542,7 +1542,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 243,
+      "latencyMs": 1321,
       "detail": "retroactive lock & exact rupee bill split"
     },
     {
@@ -1552,7 +1552,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 218,
+      "latencyMs": 735,
       "detail": "retroactive lock & exact rupee bill split"
     },
     {
@@ -1562,7 +1562,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 6,
+      "latencyMs": 11,
       "detail": "opt case 1"
     },
     {
@@ -1592,7 +1592,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 2,
+      "latencyMs": 4,
       "detail": "opt case 4"
     },
     {
@@ -1602,7 +1602,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 0,
+      "latencyMs": 1,
       "detail": "opt case 5"
     },
     {
@@ -1612,7 +1612,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 1,
+      "latencyMs": 0,
       "detail": "opt case 6"
     },
     {
@@ -1632,7 +1632,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 2,
+      "latencyMs": 3,
       "detail": "opt case 8"
     },
     {
@@ -1642,7 +1642,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 2,
+      "latencyMs": 3,
       "detail": "opt case 9"
     },
     {
@@ -1652,7 +1652,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 6,
+      "latencyMs": 7,
       "detail": "opt case 10"
     },
     {
@@ -1662,7 +1662,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 109,
+      "latencyMs": 167,
       "detail": "opt case 11"
     },
     {
@@ -1672,7 +1672,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 102,
+      "latencyMs": 189,
       "detail": "opt case 12"
     },
     {
@@ -1682,7 +1682,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 150,
+      "latencyMs": 596,
       "detail": "opt case 13"
     },
     {
@@ -1692,7 +1692,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 97,
+      "latencyMs": 221,
       "detail": "opt case 14"
     },
     {
@@ -1702,7 +1702,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 108,
+      "latencyMs": 161,
       "detail": "opt case 15"
     },
     {
@@ -1712,7 +1712,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 123,
+      "latencyMs": 196,
       "detail": "opt case 16"
     },
     {
@@ -1722,7 +1722,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 101,
+      "latencyMs": 205,
       "detail": "opt case 17"
     },
     {
@@ -1732,7 +1732,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 106,
+      "latencyMs": 207,
       "detail": "opt case 18"
     },
     {
@@ -1742,7 +1742,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 132,
+      "latencyMs": 306,
       "detail": "opt case 19"
     },
     {
@@ -1752,7 +1752,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 101,
+      "latencyMs": 180,
       "detail": "opt case 20"
     },
     {
@@ -1762,7 +1762,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 105,
+      "latencyMs": 221,
       "detail": "opt case 21"
     },
     {
@@ -1772,7 +1772,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 118,
+      "latencyMs": 593,
       "detail": "opt case 22"
     },
     {
@@ -1782,7 +1782,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 107,
+      "latencyMs": 211,
       "detail": "opt case 23"
     },
     {
@@ -1792,7 +1792,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 101,
+      "latencyMs": 232,
       "detail": "opt case 24"
     },
     {
@@ -1802,7 +1802,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 134,
+      "latencyMs": 321,
       "detail": "opt case 25"
     },
     {
@@ -1812,7 +1812,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 108,
+      "latencyMs": 308,
       "detail": "unseen variant=0"
     },
     {
@@ -1822,7 +1822,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 117,
+      "latencyMs": 331,
       "detail": "unseen variant=1"
     },
     {
@@ -1832,7 +1832,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 124,
+      "latencyMs": 895,
       "detail": "unseen variant=2"
     },
     {
@@ -1842,7 +1842,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 95,
+      "latencyMs": 272,
       "detail": "unseen variant=3"
     },
     {
@@ -1852,7 +1852,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 122,
+      "latencyMs": 400,
       "detail": "unseen variant=4"
     },
     {
@@ -1862,7 +1862,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 111,
+      "latencyMs": 228,
       "detail": "unseen variant=0"
     },
     {
@@ -1872,7 +1872,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 120,
+      "latencyMs": 345,
       "detail": "unseen variant=1"
     },
     {
@@ -1882,7 +1882,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 118,
+      "latencyMs": 379,
       "detail": "unseen variant=2"
     },
     {
@@ -1892,7 +1892,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 101,
+      "latencyMs": 768,
       "detail": "unseen variant=3"
     },
     {
@@ -1902,7 +1902,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 123,
+      "latencyMs": 214,
       "detail": "unseen variant=4"
     },
     {
@@ -1912,7 +1912,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 118,
+      "latencyMs": 202,
       "detail": "unseen variant=0"
     },
     {
@@ -1922,7 +1922,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 109,
+      "latencyMs": 195,
       "detail": "unseen variant=1"
     },
     {
@@ -1932,7 +1932,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 123,
+      "latencyMs": 207,
       "detail": "unseen variant=2"
     },
     {
@@ -1942,7 +1942,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 106,
+      "latencyMs": 211,
       "detail": "unseen variant=3"
     },
     {
@@ -1952,7 +1952,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 128,
+      "latencyMs": 273,
       "detail": "unseen variant=4"
     },
     {
@@ -1962,7 +1962,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 115,
+      "latencyMs": 278,
       "detail": "unseen variant=0"
     },
     {
@@ -1972,7 +1972,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 113,
+      "latencyMs": 485,
       "detail": "unseen variant=1"
     },
     {
@@ -1982,7 +1982,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 140,
+      "latencyMs": 319,
       "detail": "unseen variant=2"
     },
     {
@@ -1992,7 +1992,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 108,
+      "latencyMs": 244,
       "detail": "unseen variant=3"
     },
     {
@@ -2002,7 +2002,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 128,
+      "latencyMs": 325,
       "detail": "unseen variant=4"
     },
     {
@@ -2012,7 +2012,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 112,
+      "latencyMs": 315,
       "detail": "unseen variant=0"
     },
     {
@@ -2022,7 +2022,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 173,
+      "latencyMs": 359,
       "detail": "unseen variant=1"
     },
     {
@@ -2032,7 +2032,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 211,
+      "latencyMs": 269,
       "detail": "unseen variant=2"
     },
     {
@@ -2042,7 +2042,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 101,
+      "latencyMs": 646,
       "detail": "unseen variant=3"
     },
     {
@@ -2052,7 +2052,7 @@
       "passed": true,
       "constraintViolation": false,
       "duplicateOrder": false,
-      "latencyMs": 127,
+      "latencyMs": 344,
       "detail": "unseen variant=4"
     }
   ]

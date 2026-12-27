@@ -1344,6 +1344,24 @@ export function classifyUserIntent(rawText: string, ctx: NluContext): GenieInten
     return { kind: "COMPARE_OPTIONS" };
   }
 
+  // A named restaurant is an exact filter. Never interpret a free-form
+  // recommendation request or restaurant description as checkout consent.
+  const venue = /^(?:please )?(?:order|show|suggest|recommend|find)(?: food| dishes| options)? from ([^,?!]{2,80})(?:[,?!]|$)/i.exec(rawText.trim());
+  if (venue) return {
+    kind: "FOOD_SEARCH", args: {restaurant_name: venue[1].trim()},
+    sortBy: "rating", wantsNonVeg: false, explicitQty: null, explicitSelectDishIntent: false,
+  };
+  // Parse the food phrase separately so "allergic" isn't autocorrected to
+  // "allergy" and mistaken for a question about guardrails.
+  const foodPart = rawText.split(/\b(?:i(?: am|'m) |we are )?(?:allergic to|allergy to)\b/i);
+  if (foodPart.length > 1) {
+    const parsed = parseSearchFilters(foodPart[0].replace(/[, ]+$/, ""));
+    if (parsed.hasFoodSignal && (parsed.args.cuisine || parsed.args.query)) return {
+      kind: "FOOD_SEARCH", args: parsed.args, sortBy: parsed.sortBy,
+      wantsNonVeg: parsed.wantsNonVeg, explicitQty: null, explicitSelectDishIntent: false,
+    };
+  }
+
   // 9. Guardrail why-questions & Profile / Group Q&A
   if (
     /\b(why.*\bblock(?:ed|s|ing)?|why.*not|allergen|allergy|prompt injection|guardrail|safety rules)\b/i.test(

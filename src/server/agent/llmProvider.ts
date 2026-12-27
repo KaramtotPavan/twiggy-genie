@@ -30,6 +30,8 @@ export function recordVerifiedLlmSuccess(modelLabel: string) {
 }
 
 export function recordLlmFailure(reason: string) {
+  runtimeVerifiedAt = null;
+  runtimeVerifiedModel = null;
   runtimeLastError = reason;
 }
 
@@ -49,7 +51,7 @@ export function getLlmStatus(): LlmStatus {
   }
 
   const activeModel = googleKey
-    ? process.env.GEMINI_MODEL || "gemini-2.5-flash"
+    ? process.env.GEMINI_MODEL || "gemini-3.5-flash-lite"
     : openaiKey || openaiBaseUrl
       ? process.env.OPENAI_MODEL || "gpt-4o-mini"
       : null;
@@ -94,8 +96,8 @@ export async function getModelCandidates(): Promise<LlmModelCandidate[]> {
   if (googleKey) {
     const { createGoogleGenerativeAI } = await import("@ai-sdk/google");
     const google = createGoogleGenerativeAI({ apiKey: googleKey });
-    const primary = process.env.GEMINI_MODEL || "gemini-2.5-flash";
-    const models = Array.from(new Set([primary, "gemini-2.5-flash", "gemini-2.0-flash"]));
+    const primary = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
+    const models = Array.from(new Set([primary, "gemini-3.5-flash-lite"]));
     for (const modelId of models) {
       candidates.push({
         label: modelId,
@@ -118,7 +120,7 @@ export async function getModelCandidates(): Promise<LlmModelCandidate[]> {
     candidates.push({
       label: modelName,
       provider: "openai-compatible",
-      model: openai(modelName),
+      model: openaiBaseUrl ? openai.chat(modelName) : openai(modelName),
     });
   }
 
@@ -155,7 +157,8 @@ export async function verifyLlmProviderHealth(): Promise<LlmStatus & { latencyMs
       const res = await generateText({
         model: cand.model,
         prompt: "Reply with OK.",
-        maxOutputTokens: 8,
+        maxOutputTokens: 128,
+        maxRetries: 0,
         abortSignal: AbortSignal.timeout(8000),
       });
       if (res.text.trim().length > 0) {

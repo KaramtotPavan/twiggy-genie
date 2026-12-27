@@ -20,7 +20,7 @@ import {
 } from "../src/server/agent/memoryManager";
 import { analyzeActionPolicy } from "../src/server/agent/policyEngine";
 import { getLlmStatus } from "../src/server/agent/llmProvider";
-import { optimizeMealPlan, searchRestaurants } from "../src/server/commerceService";
+import { addToCart, placeOrder, previewOrder, viewCart, optimizeMealPlan, searchRestaurants } from "../src/server/commerceService";
 
 function isPortOpen(host: string, port: number): Promise<boolean> {
   return new Promise((resolve) => {
@@ -223,6 +223,39 @@ describe("Conversational Genie Agent, Memory, Failover & 20-Scenario Suite", () 
     });
     return readAgentResponse(res);
   }
+
+  it("swaps only the requested line, preserves quantity and requires a fresh preview", async () => {
+    const r = await fetch(baseUrl + "/api/eval/token", {
+      method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({diet:"veg",city:"Bengaluru",allergens:["peanut"],budget:1000})
+    });
+    const {token,user} = await r.json();
+    const item = await addToCart(user.id,{dish_id:"D1815",quantity:2});
+    const prior = await previewOrder(user.id);
+    const turn = async (text: string) => readAgentResponse(await orchestrateGenieChat({
+      messages:[makeUserMsg(text)], user, token, mcpBaseUrl:baseUrl, participants:[],
+      cartItemCount:1, pendingConfirmation:null, usualOrders:[],languageHeader:"en",modelCandidatesOverride:[]
+    }));
+    const no = await turn("Don't swap the paneer for something less spicy");
+    expect(no.tools.some(t => t.toolName === "add_to_cart")).toBe(false);
+    const request = {dish_id:"D1819",replace_dish_id:"D1815",quantity:2,expected_cart_version:item.cart_version};
+    await expect(addToCart(user.id,{...request,max_total:200})).rejects.toMatchObject({code:"HARD_LIMIT"});
+    await expect(addToCart(user.id,{...request,exclude_allergens:["dairy"]})).rejects.toMatchObject({code:"ALLERGEN_BLOCKED"});
+    await expect(addToCart(user.id,{dish_id:"D0001",quantity:5,replace_restaurant:true})).rejects.toMatchObject({code:"BUDGET_EXCEEDED"});
+    expect((await viewCart(user.id)).items).toMatchObject([{dish_id:"D1815",quantity:2}]);
+    const swap = await turn("Swap the paneer for something less spicy");
+    expect(swap.tools.map(t=>t.toolName)).toEqual(["view_cart","get_menu","add_to_cart","preview_order"]);
+    const current = await viewCart(user.id);
+    expect(current.items).toHaveLength(1);
+    expect(current.items[0]).toMatchObject({quantity:2});
+    expect(current.items[0].spice_level).toBeLessThan(4);
+    expect(current.items[0].name).toMatch(/paneer/i);
+    expect(swap.text).toContain(current.items[0].name);
+    expect(swap.text).toContain("₹"+current.pricing.totalAmount);
+    await expect(placeOrder(user.id,prior.confirmation_id)).rejects.toThrow();
+    await expect(addToCart(user.id,request)).rejects.toMatchObject({code:"INVALID_SWAP"});
+    expect(await prisma.order.count({where:{userId:user.id}})).toBe(0);
+  });
 
   it("filters saved and chat allergens and rechecks the displayed dosas over MCP", async () => {
     const first = await sendTurn("order me any masala dosa without peanuts");

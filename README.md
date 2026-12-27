@@ -15,9 +15,15 @@ The official catalogue contains **120 restaurants and 3,000 dishes** across Beng
 3. Choose a suitable result and ask “Add the first one.” Try “Make it two” to check how the total changes against the budget.
 4. Ask to preview the order. Review the items, fees and total. Say “yes” only if you want to place a simulated order, then open **Orders** to track it.
 
-**Hosted mode** — The demo currently runs the deterministic guided engine. Live model streaming requires a provider key on Render. The [status endpoint](https://twiggy-genie-nine-peach.vercel.app/api/chat/status) reports the active configuration.
+**Hosted mode** — Genie uses Gemini when configured on Render and switches to guided ordering if no provider is available. A configured key alone does not prove that a model request succeeded. The [status endpoint](https://twiggy-genie-nine-peach.vercel.app/api/chat/status) reports the active configuration.
 
 The free Render service can sleep when idle. If the first sign-in returns a gateway error, wait for [API health](https://twiggy-genie-ofxv.onrender.com/api/health) to report `ok`, then retry sign-in. Check order history before retrying any interrupted checkout.
+
+### Try edits and group ordering
+
+- Open **Genie activity** under a reply to see which operations ran and whether they completed. Private tool payloads stay out of this panel.
+- Try “Show spicy paneer under ₹500”, “Add the first one”, then “Swap the paneer for something less spicy”. Review the updated cart before confirming. If no suitable replacement exists the original item stays in the cart.
+- Open **Group Order**, create a link and share it privately. A friend signs in and joins in a separate browser. Revoke the link after the demo.
 
 ## Connect an MCP client
 
@@ -130,15 +136,15 @@ flowchart TD
 
 ## Evaluation results
 
-These are the committed **26 December 2026** results. Each row links to its underlying report. The suites overlap and measure different behaviours.
+These are the committed **27 December 2026** results. Each row links to its underlying report. The suites overlap and measure different behaviours.
 
 | Run | Passed | Recorded violations | Mean tool calls | Mean latency | p95 latency | Model cost |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| [40 official intents via MCP](eval-results.json) | 40/40 | 0 | 2.60 | 202 ms | 401 ms | $0 |
-| [Guided conversation checks](eval-agent-results.json) | 100/100 | 0 | — | 84 ms | 181 ms | — |
-| [Stress and held-out checks](eval-200-results.json) | 200/200 | 0 | — | — | 243 ms | — |
+| [40 official intents via MCP](eval-results.json) | 40/40 | 0 | 2.60 | 513 ms | 1371 ms | $0 |
+| [Guided conversation checks](eval-agent-results.json) | 100/100 | 0 | — | 305 ms | 836 ms | $0 |
+| [Stress and held-out checks](eval-200-results.json) | 200/200 | 0 | — | — | 986 ms | — |
 
-The official run used a scripted MCP client that reads expected constraints to construct and check tool calls. It made no paid model calls. The guided suite includes checks for a nonempty reply and the absence of unintended orders. Those checks can pass even when a recommendation is irrelevant. The stress suite includes 25 held-out cases. A dash means the report omits that metric.
+The official run used a scripted MCP client that reads expected constraints to construct and check tool calls. It made no paid model calls. The guided suite checks returned dish IDs against the catalog, diet, allergens, price and stated 30-minute limit. It checks for clarification without writes and rejects unconfirmed orders. This does not measure every aspect of relevance or natural language quality. The stress suite includes 25 held-out cases. A dash means the report omits that metric.
 
 These results cover the repository's assertions. Live-model quality, public deployment latency and competition hidden tests require separate evaluation.
 
@@ -166,7 +172,7 @@ Open [localhost:3000](http://localhost:3000) and check [API health](http://local
 
 ### Reproduce the checks
 
-Keep the local servers running. In another terminal, use the same development database. Leave model credentials unset to reproduce the offline evaluation mode. The evaluation scripts write result files and create test data.
+Keep the local servers running. In another terminal, use the same development database. Leave model credentials unset for offline tests. Paid agent and MCP evaluations require explicit ALLOW_MODEL_COST=yes. For the MCP live model run set EVAL_INPUT_USD_PER_MILLION and EVAL_OUTPUT_USD_PER_MILLION to the selected model’s token rates. The resulting estimate excludes other fees. The evaluation scripts write result files and create test data.
 
 ```bash
 npm run typecheck

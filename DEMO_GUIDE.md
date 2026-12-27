@@ -4,12 +4,22 @@
 
 ---
 
+## Walkthrough answers
+
+**Why does the server own the confirmation ID?** The preview binds the user, cart version, total and expiry. The server checks those values and consumes approval during checkout. A message from the model cannot revive a stale preview.
+
+**When does Genie ask a question?** An empty cart gives “make it two” no target. Genie asks which dish to use. An explicit swap with one matching line can proceed after a menu lookup and safety checks. A successful edit still requires a new preview and approval.
+
+**What failed during testing?** The original swap returned a list of milder dishes while leaving the spicy item in the cart. The updated flow checks the cart version, replaces the line in one transaction, and previews it again. The regression test reads back the quantity, spice level and total, and checks that the previous confirmation fails.
+
+**How do you know the AI is live?** Check the current provider status and inspect the actual tool activity. Report guided test scores separately from live model performance.
+
 ## Step 0: Start Clean Live Stack
 ```bash
 npm run build
 npx tsx scripts/start-live.ts
 ```
-Open **`http://localhost:3000`** in a browser. Sign in or choose **Create Account**. Use a fictional Bengaluru address, a ₹350 budget, vegetarian diet and a peanut allergy.
+Open **`http://localhost:3000`** in a browser. Sign in or choose **Create Account**. Use a fictional Bengaluru address, a ₹500 budget, vegetarian diet and a peanut allergy.
 
 ---
 
@@ -27,7 +37,7 @@ Switch to the **Genie AI** tab:
    - **Observe**: Warm natural reply without forcing food menus or calling MCP tools.
 2. **Typo + Safety Recovery**:
    - Type: `"Suggest Biruyane or Dosa under 350"`
-   - **Observe**: Automatically normalizes `"Biruyane"` -> `"biryani"`, calls `/mcp::search_restaurants`, enforces `VEG` + `no-peanut` + GST budget check, and expands **`Engineering Tool Trace`** to inspect redacted prompt injections + `ambient_context`.
+   - Expand **Genie activity** and review the search and safety checks that ran. Compare the displayed dishes with your saved preferences.
 3. **False-Confirmation Shield (with Preview Active)**:
    - Add an item -> preview -> say **`"Yes, but change the quantity first."`** or **`"Can you confirm the total?"`**.
    - **Observe**: Zero order is placed (`CONFIRM_PENDING` blocked deterministically).
@@ -35,7 +45,7 @@ Switch to the **Genie AI** tab:
 ---
 
 ## Demo Act 3: Flagship `+30 Bonus` — Multi-Party Safe Group Ordering
-1. Click **`Share Group Link`** in the right Cart sidebar -> click **`Open Friend Tab`** (`/group/<shareCode>`).
+1. Open **Group Order**, create an invite and copy its link.
 2. Sign in with a second account in a private window. Notice the guest tab exposes **zero host PII** (no host loyalty balance, email, private address, or host budget).
 3. Join as guest **`Ananya`** with diet **`Jain`** and allergen **`dairy`**.
 4. **Observe Real-Time SSE Magic**:

@@ -29,6 +29,14 @@ async function forward(req: Request, context: {params: Promise<{segments: string
   let response: Response;
   try {
     response = await fetch(url,init);
+    // Retry one transient cold-start failure for reads only. Replaying a chat,
+    // registration or payment request could duplicate its effects.
+    if (["GET","HEAD"].includes(req.method) && [502,503,504].includes(response.status) &&
+        !req.signal.aborted && !response.headers.has("retry-after")) {
+      await response.body?.cancel().catch(() => {});
+      await new Promise(resolve => setTimeout(resolve, 1000));
+      response = await fetch(url,init);
+    }
   } catch {
     return Response.json({error:"The ordering service is unavailable. Check your cart before retrying."},{status:502});
   }

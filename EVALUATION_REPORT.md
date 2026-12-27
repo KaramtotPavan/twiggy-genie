@@ -1,5 +1,19 @@
 # Twiggy Genie — Evaluation & Verification Report
 
+## Verification on 27 December 2026
+
+Use the linked JSON reports in [README.md](README.md) for the latest reproducible metrics. These runs use local disposable users and the official dataset. The unit and integration suite comprises 99 tests in 10 files. The three eval suites overlap.
+
+- The MCP client checks 40 official intents. It uses the expected constraints in the protocol harness, so the results measure the tool contract.
+- The guided agent checks 100 cases including the 40 prompts. It checks returned IDs against stored dishes, diet and excluded allergens, calculated totals, ETA for the time-limited prompt, single-question clarification and unconfirmed orders. It does not grade every aspect of wording or relevance.
+- The 200-case suite includes 25 held-out checks. These are different from the competition's private tasks.
+- The first stricter guided run passed 89 of 100 cases. Empty-cart edits needed a question, named restaurant requests needed an exact lookup, and allergy statements were routed to a general explanation. The next run passed all 100 after routing and clarification fixes.
+- The swap regression verifies the actual persisted quantity and lower spice level, rejects the old preview and checks that no order was placed. Failure paths cover an over-budget restaurant switch, allergens and a stale version.
+
+These evaluations made no paid provider requests. A separate live verification is required to assess any configured provider. The older measurements below are historical.
+
+## Earlier development snapshot
+
 > **Verification Timestamp:** Latest post-final-edit runs verified cleanly across TypeScript, 9 Vitest suites (`88/88`), 3 evaluation benchmarks, live competition judge checks, Next.js production build, live Streamable HTTP MCP SDK probe, and Playwright Desktop + Mobile browser verification.
 
 ---

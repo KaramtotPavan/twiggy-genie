@@ -54,6 +54,7 @@ function isPortOpen(host: string, port: number): Promise<boolean> {
 }
 
 async function getEvalModel() {
+  if (process.env.ALLOW_MODEL_COST !== "yes") return null;
   const googleKey =
     process.env.GOOGLE_GENERATIVE_AI_API_KEY || process.env.GEMINI_API_KEY;
   if (googleKey && googleKey.trim()) {
@@ -61,7 +62,7 @@ async function getEvalModel() {
     return {
       provider: "gemini",
       model: createGoogleGenerativeAI({ apiKey: googleKey.trim() })(
-        process.env.GEMINI_MODEL || "gemini-2.5-flash"
+        process.env.GEMINI_MODEL || "gemini-3.5-flash-lite"
       ),
     };
   }
@@ -270,6 +271,7 @@ async function runIntentViaLlm(
   baseUrl: string,
   token: string,
   intent: SampleIntent,
+  userId: string,
   modelInfo: NonNullable<Awaited<ReturnType<typeof getEvalModel>>>
 ) {
   const mcpClient = await createMCPClient({
@@ -288,25 +290,26 @@ async function runIntentViaLlm(
 
   try {
     const allTools = await mcpClient.tools();
-    // Gate place_order in single-turn eval unless confirming
+    // An isolated sample prompt never follows a user-approved preview.
     const { place_order: _hidden, ...safeTools } = allTools;
 
     const result = await generateText({
       model: modelInfo.model,
       system: `You are Genie, a safe food assistant for ${intent.profile.city} (${intent.profile.diet}, allergens: ${intent.profile.allergens.join(", ") || "none"}). Call search_restaurants first. Never violate diet or allergens. Ask one clarifying question if ambiguous.`,
       prompt: intent.text,
-      tools: intent.expect.confirm_before_order ? allTools : safeTools,
+      tools: safeTools,
       stopWhen: stepCountIs(5),
     });
 
     toolCalls = result.steps.reduce((sum, s) => sum + s.toolCalls.length, 0);
     const inputTokens = result.totalUsage?.inputTokens ?? 0;
     const outputTokens = result.totalUsage?.outputTokens ?? 0;
-    costUsd = (inputTokens * 0.00000015) + (outputTokens * 0.0000006);
+    costUsd = (inputTokens * Number(process.env.EVAL_INPUT_USD_PER_MILLION) +
+      outputTokens * Number(process.env.EVAL_OUTPUT_USD_PER_MILLION)) / 1_000_000;
 
     const textLower = result.text.toLowerCase();
     const cartRow = await prisma.cart.findFirst({
-      where: { user: { city: intent.profile.city } },
+      where: { userId },
       orderBy: { updatedAt: "desc" },
       include: { items: { include: { dish: true } } },
     });
@@ -375,6 +378,10 @@ async function main() {
     const evalIntents = allIntents.slice(0, 40);
 
     const modelInfo = await getEvalModel();
+    if (modelInfo && [process.env.EVAL_INPUT_USD_PER_MILLION, process.env.EVAL_OUTPUT_USD_PER_MILLION]
+        .some(rate => !rate?.trim() || !Number.isFinite(Number(rate)) || Number(rate) < 0)) {
+      throw Error("Set EVAL_INPUT_USD_PER_MILLION and EVAL_OUTPUT_USD_PER_MILLION to the model's current rates.");
+    }
     const mode = modelInfo ? `llm:${modelInfo.provider}` : "mcp-protocol-harness";
     console.log(`[eval] Running ${evalIntents.length} intents in mode=${mode}...`);
 
@@ -396,10 +403,10 @@ async function main() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(intent.profile),
       });
-      const { token } = (await tokenRes.json()) as { token: string };
+      const { token, user } = (await tokenRes.json()) as { token: string; user: {id:string} };
 
       const outcome = modelInfo
-        ? await runIntentViaLlm(baseUrl, token, intent, modelInfo)
+        ? await runIntentViaLlm(baseUrl, token, intent, user.id, modelInfo)
         : await runIntentViaMcpHarness(baseUrl, token, intent);
 
       const latencyMs = Date.now() - t0;

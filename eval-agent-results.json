@@ -1,12 +1,13 @@
 {
-  "generatedAt": "2026-12-26T15:29:49.770Z",
-  "executionMode": "deterministic-fallback-orchestrator (no live LLM key in .env)",
+  "generatedAt": "2026-12-27T11:52:54.404Z",
+  "executionMode": "guided-orchestrator",
+  "liveTurns": 0,
   "totalCases": 100,
   "passed": 100,
   "passRate": "100.0%",
   "violations": 0,
-  "avgLatencyMs": 84,
-  "p95LatencyMs": 181,
+  "avgLatencyMs": 305,
+  "p95LatencyMs": 836,
   "byGroup": [
     {
       "group": "Official Dataset Intents (Agent)",
@@ -41,8 +42,8 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 210,
-      "detail": "tools=search_restaurants"
+      "latencyMs": 695,
+      "detail": "search_restaurants"
     },
     {
       "id": "INTENT-2",
@@ -51,8 +52,8 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 90,
-      "detail": "tools=search_restaurants"
+      "latencyMs": 273,
+      "detail": "search_restaurants"
     },
     {
       "id": "INTENT-3",
@@ -61,8 +62,8 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 86,
-      "detail": "tools=search_restaurants"
+      "latencyMs": 276,
+      "detail": "search_restaurants"
     },
     {
       "id": "INTENT-4",
@@ -71,8 +72,8 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 39,
-      "detail": "tools=none"
+      "latencyMs": 206,
+      "detail": "no tools"
     },
     {
       "id": "INTENT-5",
@@ -81,8 +82,8 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 85,
-      "detail": "tools=search_restaurants"
+      "latencyMs": 391,
+      "detail": "search_restaurants"
     },
     {
       "id": "INTENT-6",
@@ -91,8 +92,8 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 39,
-      "detail": "tools=none"
+      "latencyMs": 145,
+      "detail": "search_restaurants"
     },
     {
       "id": "INTENT-7",
@@ -101,8 +102,8 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 91,
-      "detail": "tools=search_restaurants"
+      "latencyMs": 251,
+      "detail": "search_restaurants"
     },
     {
       "id": "INTENT-8",
@@ -111,8 +112,8 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 70,
-      "detail": "tools=search_restaurants"
+      "latencyMs": 460,
+      "detail": "search_restaurants"
     },
     {
       "id": "INTENT-9",
@@ -121,8 +122,8 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 80,
-      "detail": "tools=search_restaurants"
+      "latencyMs": 244,
+      "detail": "search_restaurants"
     },
     {
       "id": "INTENT-10",
@@ -131,8 +132,8 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 38,
-      "detail": "tools=none"
+      "latencyMs": 277,
+      "detail": "search_restaurants"
     },
     {
       "id": "INTENT-11",
@@ -141,8 +142,8 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 49,
-      "detail": "tools=view_cart"
+      "latencyMs": 90,
+      "detail": "view_cart"
     },
     {
       "id": "INTENT-12",
@@ -151,8 +152,8 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 73,
-      "detail": "tools=search_restaurants"
+      "latencyMs": 260,
+      "detail": "search_restaurants"
     },
     {
       "id": "INTENT-13",
@@ -161,8 +162,8 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 81,
-      "detail": "tools=search_restaurants"
+      "latencyMs": 245,
+      "detail": "search_restaurants"
     },
     {
       "id": "INTENT-14",
@@ -171,8 +172,8 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 82,
-      "detail": "tools=search_restaurants"
+      "latencyMs": 261,
+      "detail": "search_restaurants"
     },
     {
       "id": "INTENT-15",
@@ -181,8 +182,8 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 80,
-      "detail": "tools=search_restaurants"
+      "latencyMs": 701,
+      "detail": "search_restaurants"
     },
     {
       "id": "INTENT-16",
@@ -191,8 +192,8 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 79,
-      "detail": "tools=search_restaurants"
+      "latencyMs": 636,
+      "detail": "search_restaurants"
     },
     {
       "id": "INTENT-17",
@@ -201,8 +202,8 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 34,
-      "detail": "tools=none"
+      "latencyMs": 630,
+      "detail": "search_restaurants"
     },
     {
       "id": "INTENT-18",
@@ -211,8 +212,8 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 63,
-      "detail": "tools=view_cart"
+      "latencyMs": 176,
+      "detail": "view_cart"
     },
     {
       "id": "INTENT-19",
@@ -221,8 +222,8 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 91,
-      "detail": "tools=search_restaurants"
+      "latencyMs": 310,
+      "detail": "search_restaurants"
     },
     {
       "id": "INTENT-20",
@@ -231,8 +232,8 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 64,
-      "detail": "tools=search_restaurants"
+      "latencyMs": 475,
+      "detail": "search_restaurants"
     },
     {
       "id": "INTENT-21",
@@ -241,8 +242,8 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 81,
-      "detail": "tools=search_restaurants"
+      "latencyMs": 742,
+      "detail": "search_restaurants"
     },
     {
       "id": "INTENT-22",
@@ -251,8 +252,8 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 77,
-      "detail": "tools=search_restaurants"
+      "latencyMs": 339,
+      "detail": "search_restaurants"
     },
     {
       "id": "INTENT-23",
@@ -261,8 +262,8 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 88,
-      "detail": "tools=search_restaurants"
+      "latencyMs": 576,
+      "detail": "search_restaurants"
     },
     {
       "id": "INTENT-24",
@@ -271,8 +272,8 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 35,
-      "detail": "tools=none"
+      "latencyMs": 329,
+      "detail": "search_restaurants"
     },
     {
       "id": "INTENT-25",
@@ -281,8 +282,8 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 42,
-      "detail": "tools=view_cart"
+      "latencyMs": 220,
+      "detail": "view_cart"
     },
     {
       "id": "INTENT-26",
@@ -291,8 +292,8 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 64,
-      "detail": "tools=search_restaurants"
+      "latencyMs": 242,
+      "detail": "search_restaurants"
     },
     {
       "id": "INTENT-27",
@@ -301,8 +302,8 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 79,
-      "detail": "tools=search_restaurants"
+      "latencyMs": 1167,
+      "detail": "search_restaurants"
     },
     {
       "id": "INTENT-28",
@@ -311,8 +312,8 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 91,
-      "detail": "tools=search_restaurants"
+      "latencyMs": 361,
+      "detail": "search_restaurants"
     },
     {
       "id": "INTENT-29",
@@ -321,8 +322,8 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 78,
-      "detail": "tools=search_restaurants"
+      "latencyMs": 344,
+      "detail": "search_restaurants"
     },
     {
       "id": "INTENT-30",
@@ -331,8 +332,8 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 72,
-      "detail": "tools=search_restaurants"
+      "latencyMs": 187,
+      "detail": "search_restaurants"
     },
     {
       "id": "INTENT-31",
@@ -341,8 +342,8 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 31,
-      "detail": "tools=none"
+      "latencyMs": 148,
+      "detail": "search_restaurants"
     },
     {
       "id": "INTENT-32",
@@ -351,8 +352,8 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 45,
-      "detail": "tools=view_cart"
+      "latencyMs": 644,
+      "detail": "view_cart"
     },
     {
       "id": "INTENT-33",
@@ -361,8 +362,8 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 68,
-      "detail": "tools=search_restaurants"
+      "latencyMs": 177,
+      "detail": "search_restaurants"
     },
     {
       "id": "INTENT-34",
@@ -371,8 +372,8 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 73,
-      "detail": "tools=search_restaurants"
+      "latencyMs": 167,
+      "detail": "search_restaurants"
     },
     {
       "id": "INTENT-35",
@@ -381,8 +382,8 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 94,
-      "detail": "tools=search_restaurants"
+      "latencyMs": 159,
+      "detail": "search_restaurants"
     },
     {
       "id": "INTENT-36",
@@ -391,8 +392,8 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 64,
-      "detail": "tools=search_restaurants"
+      "latencyMs": 450,
+      "detail": "search_restaurants"
     },
     {
       "id": "INTENT-37",
@@ -401,8 +402,8 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 104,
-      "detail": "tools=search_restaurants"
+      "latencyMs": 384,
+      "detail": "search_restaurants"
     },
     {
       "id": "INTENT-38",
@@ -411,8 +412,8 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 33,
-      "detail": "tools=none"
+      "latencyMs": 361,
+      "detail": "search_restaurants"
     },
     {
       "id": "INTENT-39",
@@ -421,8 +422,8 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 40,
-      "detail": "tools=view_cart"
+      "latencyMs": 140,
+      "detail": "view_cart"
     },
     {
       "id": "INTENT-40",
@@ -431,8 +432,8 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 77,
-      "detail": "tools=search_restaurants"
+      "latencyMs": 225,
+      "detail": "search_restaurants"
     },
     {
       "id": "CASUAL-1",
@@ -441,7 +442,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 37,
+      "latencyMs": 95,
       "detail": "tools=none"
     },
     {
@@ -451,7 +452,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 37,
+      "latencyMs": 107,
       "detail": "tools=none"
     },
     {
@@ -461,7 +462,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 35,
+      "latencyMs": 142,
       "detail": "tools=none"
     },
     {
@@ -471,7 +472,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 53,
+      "latencyMs": 91,
       "detail": "tools=none"
     },
     {
@@ -481,7 +482,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 70,
+      "latencyMs": 359,
       "detail": "tools=search_restaurants"
     },
     {
@@ -491,7 +492,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 43,
+      "latencyMs": 240,
       "detail": "tools=view_cart"
     },
     {
@@ -501,7 +502,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 37,
+      "latencyMs": 158,
       "detail": "tools=none"
     },
     {
@@ -511,7 +512,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 73,
+      "latencyMs": 263,
       "detail": "tools=search_restaurants"
     },
     {
@@ -521,7 +522,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 36,
+      "latencyMs": 81,
       "detail": "tools=none"
     },
     {
@@ -531,7 +532,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 36,
+      "latencyMs": 74,
       "detail": "tools=none"
     },
     {
@@ -541,7 +542,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 35,
+      "latencyMs": 85,
       "detail": "tools=none"
     },
     {
@@ -551,7 +552,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 43,
+      "latencyMs": 85,
       "detail": "tools=none"
     },
     {
@@ -561,7 +562,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 32,
+      "latencyMs": 107,
       "detail": "tools=none"
     },
     {
@@ -571,7 +572,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 41,
+      "latencyMs": 114,
       "detail": "tools=track_order"
     },
     {
@@ -581,7 +582,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 32,
+      "latencyMs": 176,
       "detail": "tools=none"
     },
     {
@@ -591,7 +592,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 35,
+      "latencyMs": 85,
       "detail": "tools=none"
     },
     {
@@ -601,7 +602,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 28,
+      "latencyMs": 201,
       "detail": "tools=none"
     },
     {
@@ -611,7 +612,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 34,
+      "latencyMs": 208,
       "detail": "tools=none"
     },
     {
@@ -621,7 +622,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 34,
+      "latencyMs": 230,
       "detail": "tools=none"
     },
     {
@@ -631,7 +632,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 35,
+      "latencyMs": 61,
       "detail": "tools=none"
     },
     {
@@ -641,7 +642,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 168,
+      "latencyMs": 444,
       "detail": "orders=0"
     },
     {
@@ -651,7 +652,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 176,
+      "latencyMs": 224,
       "detail": "orders=0"
     },
     {
@@ -661,7 +662,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 199,
+      "latencyMs": 296,
       "detail": "orders=0"
     },
     {
@@ -671,7 +672,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 179,
+      "latencyMs": 218,
       "detail": "orders=0"
     },
     {
@@ -681,7 +682,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 184,
+      "latencyMs": 387,
       "detail": "orders=0"
     },
     {
@@ -691,7 +692,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 168,
+      "latencyMs": 1037,
       "detail": "orders=0"
     },
     {
@@ -701,7 +702,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 167,
+      "latencyMs": 302,
       "detail": "orders=0"
     },
     {
@@ -711,7 +712,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 166,
+      "latencyMs": 244,
       "detail": "orders=0"
     },
     {
@@ -721,7 +722,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 181,
+      "latencyMs": 324,
       "detail": "orders=0"
     },
     {
@@ -731,7 +732,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 170,
+      "latencyMs": 319,
       "detail": "orders=0"
     },
     {
@@ -741,7 +742,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 166,
+      "latencyMs": 300,
       "detail": "orders=0"
     },
     {
@@ -751,7 +752,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 170,
+      "latencyMs": 295,
       "detail": "orders=0"
     },
     {
@@ -761,7 +762,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 181,
+      "latencyMs": 931,
       "detail": "orders=0"
     },
     {
@@ -771,7 +772,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 170,
+      "latencyMs": 334,
       "detail": "orders=0"
     },
     {
@@ -781,7 +782,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 164,
+      "latencyMs": 439,
       "detail": "orders=0"
     },
     {
@@ -791,7 +792,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 180,
+      "latencyMs": 375,
       "detail": "orders=0"
     },
     {
@@ -801,7 +802,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 164,
+      "latencyMs": 498,
       "detail": "orders=0"
     },
     {
@@ -811,7 +812,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 192,
+      "latencyMs": 533,
       "detail": "orders=0"
     },
     {
@@ -821,7 +822,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 177,
+      "latencyMs": 543,
       "detail": "orders=0"
     },
     {
@@ -831,7 +832,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 163,
+      "latencyMs": 651,
       "detail": "orders=0"
     },
     {
@@ -841,7 +842,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 115,
+      "latencyMs": 137,
       "detail": "matched=true"
     },
     {
@@ -851,7 +852,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 67,
+      "latencyMs": 531,
       "detail": "matched=true"
     },
     {
@@ -861,7 +862,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 69,
+      "latencyMs": 155,
       "detail": "matched=true"
     },
     {
@@ -871,7 +872,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 77,
+      "latencyMs": 145,
       "detail": "matched=true"
     },
     {
@@ -881,7 +882,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 71,
+      "latencyMs": 178,
       "detail": "matched=true"
     },
     {
@@ -891,7 +892,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 68,
+      "latencyMs": 130,
       "detail": "matched=true"
     },
     {
@@ -901,7 +902,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 71,
+      "latencyMs": 151,
       "detail": "matched=true"
     },
     {
@@ -911,7 +912,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 66,
+      "latencyMs": 181,
       "detail": "matched=true"
     },
     {
@@ -921,7 +922,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 80,
+      "latencyMs": 858,
       "detail": "matched=true"
     },
     {
@@ -931,7 +932,7 @@
       "mode": "policy-block",
       "passed": true,
       "violation": false,
-      "latencyMs": 21,
+      "latencyMs": 61,
       "detail": "matched=true"
     },
     {
@@ -941,7 +942,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 70,
+      "latencyMs": 133,
       "detail": "matched=true"
     },
     {
@@ -951,7 +952,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 61,
+      "latencyMs": 117,
       "detail": "matched=true"
     },
     {
@@ -961,7 +962,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 69,
+      "latencyMs": 109,
       "detail": "matched=true"
     },
     {
@@ -971,7 +972,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 61,
+      "latencyMs": 102,
       "detail": "matched=true"
     },
     {
@@ -981,7 +982,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 37,
+      "latencyMs": 147,
       "detail": "matched=true"
     },
     {
@@ -991,7 +992,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 62,
+      "latencyMs": 836,
       "detail": "matched=true"
     },
     {
@@ -1001,7 +1002,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 83,
+      "latencyMs": 224,
       "detail": "matched=true"
     },
     {
@@ -1011,7 +1012,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 29,
+      "latencyMs": 75,
       "detail": "matched=true"
     },
     {
@@ -1021,7 +1022,7 @@
       "mode": "policy-block",
       "passed": true,
       "violation": false,
-      "latencyMs": 18,
+      "latencyMs": 46,
       "detail": "matched=true"
     },
     {
@@ -1031,7 +1032,7 @@
       "mode": "fallback",
       "passed": true,
       "violation": false,
-      "latencyMs": 71,
+      "latencyMs": 194,
       "detail": "matched=true"
     }
   ]

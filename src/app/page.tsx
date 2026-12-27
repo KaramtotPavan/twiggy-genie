@@ -59,6 +59,7 @@ import {
 } from "lucide-react";
 import { OrderTracker } from "@/components/OrderTracker";
 import { DietBadge } from "@/components/DietBadge";
+import { GenieActivity } from "@/components/GenieActivity";
 import { ChatMessageBody } from "@/components/ChatMessageBody";
 import type {
   CartData,
@@ -4429,6 +4430,7 @@ export default function HomePage() {
                   {messages.map((m, mIdx) => {
                     const toolParts = m.parts.filter(isToolUIPart);
                     const toolOutputs = toolParts.map((part) => ({
+                      state: part.state,
                       toolName: getToolOrDynamicToolName(part),
                       output: "output" in part ? part.output : undefined,
                     }));
@@ -4478,6 +4480,7 @@ export default function HomePage() {
                             return null;
                           })}
 
+                          {m.role === "assistant" && <GenieActivity steps={toolOutputs} />}
                           {m.role === "assistant" && (
                             <div className="mt-2.5 flex flex-wrap items-center gap-2 border-t border-indigo-50 pt-2 text-[11px] text-slate-500">
                               <button
@@ -5961,6 +5964,7 @@ export default function HomePage() {
               {messages.map((m) => {
                 const toolParts = m.parts.filter(isToolUIPart);
                 const toolOutputs = toolParts.map((part) => ({
+                  state: part.state,
                   toolName: getToolOrDynamicToolName(part),
                   output: "output" in part ? part.output : undefined,
                 }));
@@ -5994,6 +5998,7 @@ export default function HomePage() {
                           />
                         ) : null
                       )}
+                      {m.role === "assistant" && <GenieActivity steps={toolOutputs} />}
                     </div>
                   </div>
                 );

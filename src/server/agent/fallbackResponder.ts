@@ -1,3 +1,4 @@
+import { computeCartPricing } from "../commerceService";
 import type { UIMessage } from "ai";
 import type { createMCPClient } from "@ai-sdk/mcp";
 import {
@@ -313,7 +314,63 @@ export async function runGuidedFallbackTurn(
   }
 
   const cap = Math.min(user.budget, input.limits?.max_total ?? user.budget);
-  if (/^(?:(?:hi|hello|hey)[, ]+)?(?:(?:can you |please )?(?:suggest|recommend|show|find)(?: me)?(?: some| a| any)?(?: good| nice)?(?: food| dishes| options| meal| something| anything| to eat)*|i(?: am|'m) hungry|i want to eat something|what can i eat)[?!. ]*$/i.test(lower)) {
+  // Handle explicit edits against the current cart, never the last recommendation list.
+  if (/\b(?:swap|replace)\b/.test(lower)) {
+    const match = /^(?:please )?(?:swap|replace) (?:the |my )?(.+?) (?:for|with|to) (.+?)[.!]*$/.exec(lower);
+    if (!match || policy.explicitDoNotOrder || policy.isHypotheticalOrQuestionAboutAction ||
+        isDiscoveryTurn(lower) || /\b(?:if|except|unless|and|but|or|later|maybe|without|don't|not)\b/.test(lower)) {
+      return clarify("I haven't changed the cart. Which dish should I replace, and what would you like instead?", ["View cart"]);
+    }
+    const cart = await emitTool("view_cart", {});
+    type Line = { dish_id: string; name: string; added_by: string; quantity: number; spice_level: number; line_total: number };
+    const items = (cart.parsed.items ?? []) as Line[];
+    const mine = items.filter(i => i.added_by === "Self");
+    const source = mine.filter(i => /^(it|that|this|dish)$/.test(match[1]) || i.name.toLowerCase().includes(match[1]));
+    if (cart.isError || source.length !== 1) {
+      return clarify(mine.length ? "Which of your dishes should I replace? " + mine.map(i => i.name).join(", ") :
+        "I couldn't find a dish of yours to replace. Which dish would you like to add?", ["View cart"]);
+    }
+    const old = source[0];
+    const restaurant = cart.parsed.restaurant as { restaurant_id: string };
+    const menu = await emitTool("get_menu", { restaurant_id: restaurant.restaurant_id, safe_only: true });
+    type Option = {dish_id: string; name: string; safe_for_cart: boolean; spice_level: number; price: number; delivery_eta_minutes: number};
+    const mild = /^(?:(?:something|a|a little|a bit) )?(?:less spicy|milder|mild)(?: option| dish| one| paneer)?$/.test(match[2]);
+    const target = match[2].replace(/^(?:a|the) /, "");
+    const rest = items.reduce((sum, i) => sum + (i === old ? 0 : i.line_total), 0);
+    const options = ((menu.parsed.dishes ?? []) as Option[]).filter(d =>
+      d.safe_for_cart && !mine.some(i => i.dish_id === d.dish_id) &&
+      (mild ? d.spice_level < old.spice_level : d.name.toLowerCase().includes(target)) &&
+      d.delivery_eta_minutes <= (input.limits?.max_eta_minutes ?? Infinity) &&
+      computeCartPricing(rest + d.price * old.quantity).totalAmount <= cap
+    );
+    const sameKind = options.filter(d => d.name.toLowerCase().includes(match[1]));
+    const choices = mild && sameKind.length ? sameKind : options;
+    choices.sort((a,b) => a.spice_level - b.spice_level || a.price - b.price);
+    if (!choices.length || menu.isError) return clarify(
+      "I couldn't find a suitable replacement at this restaurant within your limits. Your cart is unchanged. Would you like to see the menu?", ["View cart"]);
+    if (!mild && choices.length > 1) return clarify(
+      "Which replacement do you prefer? " + choices.slice(0,4).map(d => d.name + " (₹" + d.price + ")").join(", "), ["View cart"]);
+    const next = choices[0];
+    const change = await emitTool("add_to_cart", {
+      dish_id: next.dish_id, quantity: old.quantity, replace_dish_id: old.dish_id,
+      expected_cart_version: cart.parsed.cart_version,
+    });
+    if (change.isError) return clarify("I couldn't complete the swap. Can you check your current cart?", ["View cart"]);
+    const preview = await emitTool("preview_order", {});
+    const summary = "Replaced " + old.quantity + " × **" + old.name + "** with **" + next.name +
+      "** (spice " + next.spice_level + "/5).";
+    if (preview.isError || !preview.parsed.confirmation_id) return clarify(
+      summary + " I couldn't prepare checkout. Would you like to review the cart?", ["View cart"]);
+    writeReply(summary + " Review the new total of **₹" + preview.parsed.total_amount + "**. Confirm this order?");
+    return { assistantText: emittedTexts.join(""), assistantParts: [{type:"text",text:emittedTexts.join("")}],
+      phase: "cart_preview", suggestedFollowUps: buildDynamicFollowUps("cart_preview",replyLang), memoryPatch: {} };
+  }
+
+  if (/^(?:something (?:good|nice|tasty)|anything nice|surprise me)[.?! ]*$/.test(lower)) {
+    return clarify("What sounds good under ₹" + cap + " in " + user.city + " — something light, spicy, or filling?",
+      ["Something light", "Something spicy", "A filling meal"]);
+  }
+  if (/^(?:(?:hi|hello|hey)[, ]+)?(?:(?:can you |please )?(?:suggest|recommend|show|find)(?: me)?(?: some| a| any)?(?: good| nice)?(?: nice| food| dishes| options| meal| something| anything| to eat)*|i(?: am|'m) hungry|i want to eat something|what can i eat)[?!. ]*$/i.test(lower)) {
     return clarify(
       isTe ? `₹${cap} లో తేలికగా, కారంగా లేదా కడుపునిండా ఏం తినాలనుకుంటున్నారు?`
       : replyLang === "hi" ? `₹${cap} mein halka, teekha ya kuch pet bharne wala chahiye?`
@@ -552,7 +609,7 @@ export async function runGuidedFallbackTurn(
   if (/\b(?:ordering for my friends|for friends|with friends|for a group|not just myself)\b/i.test(lower)) {
     writeReply(
       `Ordering together? Awesome! You have two easy ways:\n` +
-        `1. **Safe Group Order Link:** Click **Share Group Link** in the right sidebar so your friends can enter their own diet (e.g., Jain, Veg, Vegan/Allergies) and add items—Twiggy automatically locks the shared cart to everyone's strictest rules!\n` +
+        `1. **Safe Group Order Link:** Open **Group Order** and select **Create invite link** so your friends can enter their own diet (e.g., Jain, Veg, Vegan/Allergies) and add items—Twiggy automatically locks the shared cart to everyone's strictest rules!\n` +
         `2. **Group Meal Plan:** Tell me how many people and your total budget (like *"Plan a feast for 4 under ₹900"*), and I'll optimize a safe combo right now.`
     );
     return {
@@ -887,7 +944,8 @@ export async function runGuidedFallbackTurn(
 
   // 9. Reuse existing intent classification for explicit ordering, search, tracking, cart, and cancel flows
   const filling = /^(?:a |something )?filling(?: meal)?[.! ]*$/i.test(lower);
-  const intent = classifyUserIntent(filling ? "Show high protein food" : userText, {
+  const contextual = /^(?:what (?:should|can) i eat (?:now|right now|today)|(?:suggest|recommend|show)(?: me)? (?:something|food|a meal)(?: for)? (?:now|right now|this weather|today))[?.! ]*$/.test(lower);
+  const intent = classifyUserIntent(contextual ? "Show food under ₹" + cap : filling ? "Show high protein food" : userText, {
     hasPendingConfirmation: input.hasPendingConfirmation,
     hasCartItems: input.hasCartItems,
     hasOrders: input.hasOrders,
@@ -915,7 +973,7 @@ export async function runGuidedFallbackTurn(
       intent.cleanQuery === "__PAGINATE__"
         ? { ...(input.activeConstraints ?? {}), ...(intent.args ?? {}) }
         : intent.args;
-    const searchRes = await emitTool("search_restaurants", { ...searchArgs, max_total: cap });
+    const searchRes = await emitTool("search_restaurants", { ...searchArgs, max_total: cap, ...(contextual ? {contextual:true} : {}) });
     if (searchRes.isError) return clarify("I couldn't load the menu. Would you like to retry?", [userText]);
     const exact = (searchRes.parsed.exact_matches as Array<Record<string, unknown>>) ?? [];
 
@@ -972,7 +1030,12 @@ export async function runGuidedFallbackTurn(
           : "";
       const wantsLightIntro = /\b(light|steamed|low[- ]?oil|less\s*oily|gentle)\b/i.test(lower);
       const wantsComfortIntro = /\b(comfort|home|homely|homestyle)\b/i.test(lower);
-      const introLine = wantsLightIntro
+      const ambient = searchRes.parsed.ambient_context as {mealPeriod?: string; weather?: {available: boolean; isRainy?:boolean}} | undefined;
+      const introLine = contextual && ambient?.mealPeriod
+        ? "For **" + ambient.mealPeriod.toLowerCase() + "** in " + user.city +
+          (ambient.weather?.available && ambient.weather.isRainy ? ", I also prioritized warm dishes for the rain" : "") +
+          ", here are options within ₹" + cap + "."
+        : wantsLightIntro
         ? `${typoNote}Since you want something **light & gentle**, I prioritized steamed / low-oil dishes (avoiding deep-fried items) in **${user.city}** whose total with GST fits within **₹${user.budget}**:`
         : wantsComfortIntro
           ? `${typoNote}Here are warm, **comforting homestyle** dishes in **${user.city}** matching your dietary lock and GST-inclusive budget:`
@@ -1006,7 +1069,7 @@ export async function runGuidedFallbackTurn(
       };
     }
 
-    const target = searchArgs.query || searchArgs.cuisine || "a dish";
+    const target = searchArgs.restaurant_name || searchArgs.query || searchArgs.cuisine || "a dish";
     return {
       ...clarify(`I couldn't find ${target} in ${user.city} matching your filters within ₹${cap}.${filterNote} Would you like to browse other dishes with the same budget and dietary restrictions?`,
         ["Show other dishes", "Try a different cuisine"]),
@@ -1322,7 +1385,7 @@ export async function runGuidedFallbackTurn(
     const cRes = await emitTool("view_cart", {});
     const items = (cRes.parsed.items as Array<Record<string, unknown>>) ?? [];
     if (items.length === 0) {
-      writeReply("Your cart is currently empty — let's pick a dish first, then I can set any quantity cleanly.");
+      writeReply("Your cart is empty. Which dish should I set the quantity for?");
       return {
         assistantText: emittedTexts.join(""),
         assistantParts: [{ type: "text", text: emittedTexts.join("") }],

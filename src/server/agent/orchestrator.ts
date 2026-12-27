@@ -177,7 +177,8 @@ export async function orchestrateGenieChat(req: AgentChatRequest): Promise<Respo
     isDiscoveryTurn(lastUserText);
   let previewId: string | null = null;
   const denyTool = (name: string, args: Record<string, unknown>) => {
-    if (name === "add_to_cart" && !requestsCartAddition(lastUserText)) return true;
+    if (name === "add_to_cart" && (!requestsCartAddition(lastUserText) ||
+        (args.replace_dish_id && !/^(?:please )?(?:swap|replace)\b/i.test(lastUserText.trim())))) return true;
     if (name === "place_order" || name === "confirm_high_value_order") {
       return !policy.explicitAffirmationToPlaceOrder || !pendingConfirmation ||
         args.confirmation_id !== pendingConfirmation.id ||
@@ -269,7 +270,7 @@ export async function orchestrateGenieChat(req: AgentChatRequest): Promise<Respo
   // 2. LLM-First Agent Orchestration (Primary path whenever a provider key / base URL is configured)
   // Route checkout approval through the same deterministic state machine
   // regardless of which model handled discovery.
-  if (modelCandidates.length > 0 && !policy.explicitAffirmationToPlaceOrder && !isAllergenFollowUp(lastUserText)) {
+  if (modelCandidates.length > 0 && !policy.explicitAffirmationToPlaceOrder && !isAllergenFollowUp(lastUserText) && !/\b(?:swap|replace)\b/i.test(lastUserText)) {
     const groupSummary =
       participants.length > 0
         ? `Active group guests: ${participants
@@ -316,7 +317,7 @@ export async function orchestrateGenieChat(req: AgentChatRequest): Promise<Respo
     const systemPrompt = `You are Twiggy Genie, an intelligent, warm, natural conversational AI assistant (like ChatGPT combined with a safe MCP food-ordering specialist).
 
 USER PROFILE & SESSION MEMORY:
-- User: ${user.name} | City: ${user.city} (Cuisines: ${CITY_CUISINES[user.city] ?? "Indian specialties"}) | Address: ${user.address}
+- User: ${user.name} | City: ${user.city} (Cuisines: ${CITY_CUISINES[user.city] ?? "Indian specialties"})
 - For recommendations, describe the returned dishes' veg_type, never use the profile as a dish label. Name exclusions from user_safety_context.effective_allergens and explain that kitchen cross-contact is unknown.
 - Dietary Lock: ${user.diet.toUpperCase()} | Blocked Allergens: ${user.allergens.join(", ") || "none"} | Saved Budget: ₹${user.budget}
 - Pending Checkout Preview: ${pendingConfirmation ? `${pendingConfirmation.id} (total=₹${pendingConfirmation.totalAmount ?? "?"}, requires_high_value=${pendingConfirmation.requiresHighValueConfirmation}, second_confirmed=${Boolean(pendingConfirmation.highValueSecondConfirmed)})` : "none"}
@@ -356,8 +357,7 @@ CONVERSATIONAL INTELLIGENCE RULES (CRITICAL):
         const canAuthorizeBudget =
           !policy.explicitDoNotOrder &&
           !policy.isHypotheticalOrQuestionAboutAction &&
-          (Boolean(conv.memory.pendingAction?.startsWith("authorize_budget:")) ||
-            isBudgetAuthorizeApprovalText(lastUserText));
+          isBudgetAuthorizeApprovalText(lastUserText);
         const highValueReadyToPlace =
           !pendingConfirmation?.requiresHighValueConfirmation ||
           Boolean(pendingConfirmation.highValueSecondConfirmed) ||
@@ -384,6 +384,8 @@ CONVERSATIONAL INTELLIGENCE RULES (CRITICAL):
           Object.entries(allTools)
             .filter(([name]) => {
               if (name === "add_to_cart" && !requestsCartAddition(lastUserText)) return false;
+              if (name === "remove_from_cart" && !/\b(?:remove|delete|clear|drop)\b/i.test(lastUserText)) return false;
+              if (name === "update_quantity" && !/\b(?:quantity|make it|increase|decrease|reduce|double|change|remove)\b/i.test(lastUserText)) return false;
               if (name === "place_order" && !canPlaceOrder) return false;
               if (name === "confirm_high_value_order" && (!canConfirmHighValue || blockedByTurnBudget)) return false;
               if (name === "authorize_budget_increase" && !canAuthorizeBudget) return false;
@@ -437,6 +439,7 @@ CONVERSATIONAL INTELLIGENCE RULES (CRITICAL):
 
         const result = streamText({
           model: candidate.model,
+          maxRetries: 0,
           system: systemPrompt,
           messages: modelMessages,
           tools: filteredTools as typeof allTools,
@@ -445,6 +448,12 @@ CONVERSATIONAL INTELLIGENCE RULES (CRITICAL):
             : AbortSignal.timeout(22000),
           stopWhen: stepCountIs(8),
           prepareStep: ({ steps }) => {
+            // A concrete menu search must use current catalog data.
+            if (!steps.length && /^\s*(?:search|find|show|suggest|recommend)\b/i.test(lastUserText) &&
+                /\b(?:dosa|biryani|idli|paneer|thali|noodles|paratha|fried rice|restaurants)\b/i.test(lastUserText) &&
+                filteredTools.search_restaurants) {
+              return {toolChoice: "required" as const, activeTools: ["search_restaurants", "search_dishes"]};
+            }
             const previewed = steps.some((step) =>
               step.toolCalls.some((tc) => tc.toolName === "preview_order")
             );
@@ -472,7 +481,7 @@ CONVERSATIONAL INTELLIGENCE RULES (CRITICAL):
               for (const st of steps) {
                 for (let idx = 0; idx < st.toolCalls.length; idx++) {
                   const tc = st.toolCalls[idx];
-                  const tr = st.toolResults[idx];
+                  const tr = st.toolResults.find(r => r.toolCallId === tc.toolCallId);
                   extractedParts.push({
                     type: "dynamic-tool",
                     state: "output-available",
@@ -515,7 +524,8 @@ CONVERSATIONAL INTELLIGENCE RULES (CRITICAL):
               resolveFinishSync?.();
             }
           },
-          onError: async () => {
+          onError: async ({error}) => {
+            recordLlmFailure(classifyLlmError(error));
             resolveFinishSync?.();
           },
         });

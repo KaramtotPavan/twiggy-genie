@@ -40,7 +40,7 @@ Never commit `.env` or real secrets. Set every variable cleanly in production:
 | `CORS_ALLOWED_ORIGINS` | **Yes** | Comma-separated origin allowlist (e.g. `https://app.yourdomain.com`). Never `*` with credentials in prod. |
 | `EVAL_TOKEN_RATE_LIMIT` | Optional (`30`) | Per-IP requests/min limit on `POST /api/eval/token`. |
 | `ORDER_SIM_STEP_MS` | Optional (`6000`) | Simulated order lifecycle step interval (ms); set `0` to disable background timer progression. |
-| `GOOGLE_GENERATIVE_AI_API_KEY` | Recommended | Enables live Gemini LLM streaming (`gemini-2.5-flash`) & voice transcription. |
+| `GOOGLE_GENERATIVE_AI_API_KEY` | Recommended | Enables live Gemini LLM streaming (`gemini-3.5-flash-lite`) & voice transcription. |
 | `OPENAI_API_KEY` / `OPENAI_BASE_URL` / `OPENAI_MODEL` | Optional | Automatic fallback provider (OpenAI, Groq, OpenRouter, or local Ollama). |
 | `ENABLE_LIVE_WEATHER` / `WEATHER_API_KEY` | Optional | Set `true` to enrich ambient context via OpenWeatherMap (`WEATHER_API_KEY`) or Open-Meteo; degrades honestly if off/unreachable. |
 

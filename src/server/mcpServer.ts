@@ -128,6 +128,8 @@ export function createUserMcpServer(
       inputSchema: z
         .object({
           query: z.string().optional().describe("Dish, cuisine, or restaurant search text"),
+          restaurant_name: z.string().trim().min(1).max(80).optional().describe("Exact restaurant name in this city"),
+          contextual: z.boolean().optional().describe("Prefer matches for the current IST meal period and available weather"),
           cuisine: z.string().optional().describe("Cuisine name e.g. South Indian, North Indian, Chinese, Desserts, Biryani, Healthy, Seafood, Street Food"),
           veg_only: z.boolean().optional().describe("Restrict results to vegetarian dishes"),
           jain_only: z.boolean().optional().describe("Restrict results to Jain-friendly dishes"),
@@ -216,6 +218,8 @@ export function createUserMcpServer(
           dish_id: z.string().optional().describe("REQUIRED: Dish ID such as D0001 (alias: dishId)"),
           quantity: z.number().int().min(0).max(25).describe("Quantity (0 to remove, 1-25 to set)"),
           exclude_allergens: z.array(z.string()).optional(),
+          replace_dish_id: z.string().min(1).optional().describe("Replace this existing personal dish atomically within the same restaurant. Preserve its quantity."),
+          expected_cart_version: z.number().int().nonnegative().optional().describe("Required for a dish swap. Use cart_version from view_cart."),
           replace_restaurant: z.boolean().optional().default(false).describe("Replace cart if switching from another restaurant"),
           allow_budget_override: z.boolean().optional().default(false).describe("Deprecated: explicit authorize_budget_increase is required when total exceeds budget"),
           notes: z.string().optional().describe("Optional cooking instructions"),
