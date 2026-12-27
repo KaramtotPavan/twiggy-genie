@@ -118,7 +118,7 @@ npm run build
 npm run live
 ```
 
-Open [localhost:3000](http://localhost:3000) and check [API health](http://localhost:4000/api/health). Create an account or sign in. The browser no longer generates evaluator accounts. Signing out clears the current tab’s session.
+Open [localhost:3000](http://localhost:3000) and check [API health](http://localhost:4000/api/health). Create an account or sign in. The browser no longer generates evaluator accounts. A verified browser session lasts up to 14 days. Returning users on the same browser can reopen the app without re-entering their password. Signing out clears the browser cookie and reloads other open tabs. A new browser or an expired session requires sign-in.
 
 ### Reproduce the checks
 

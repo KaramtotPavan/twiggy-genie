@@ -1,5 +1,7 @@
 "use client";
 
+import { authenticate, restoreAccount, signOut, listenForAccountChange, waitForService } from "./account/sessionClient";
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useChat } from "@ai-sdk/react";
 import {
@@ -76,7 +78,7 @@ function getApiBaseUrl(): string {
 }
 
 const API_URL = getApiBaseUrl();
-const TOKEN_KEY = "twiggy_account_session";
+
 
 const ALLERGEN_OPTIONS = [
   "peanut",
@@ -239,6 +241,7 @@ export default function HomePage() {
   const [regName, setRegName] = useState("");
   const [regAddress, setRegAddress] = useState("");
   const [checkingSession, setCheckingSession] = useState(true);
+  const [restoreFailed, setRestoreFailed] = useState(false);
   const [regCity, setRegCity] = useState("Bengaluru");
   const [regDiet, setRegDiet] = useState("veg");
   const [regBudget, setRegBudget] = useState(500);
@@ -493,6 +496,7 @@ export default function HomePage() {
           ...(init?.headers ?? {}),
         },
       });
+      if (res.status === 401) throw new Error("SESSION_EXPIRED");
       const json = (await res.json()) as T & {
         error?: string;
         message?: string;
@@ -594,7 +598,8 @@ export default function HomePage() {
         }>("/api/context").catch(() => null),
       ]);
       if (tokenRef.current !== startedToken) return;
-      if (profileRes.user.isEvalUser) throw new Error("Sign in with your own account.");
+      if (profileRes.user.isEvalUser) throw new Error("SESSION_EXPIRED");
+      setRestoreFailed(false);
       setUser(profileRes.user);
       setCustomAddress(profileRes.user.address);
       setHeaderAddressInput(profileRes.user.address);
@@ -643,9 +648,13 @@ export default function HomePage() {
           })
           .catch(() => undefined),
       ]);
-    } catch {
+    } catch (error) {
       if (rotatingRef.current || tokenRef.current !== startedToken) return;
-      sessionStorage.removeItem(TOKEN_KEY);
+      if (!(error instanceof Error && error.message === "SESSION_EXPIRED")) {
+        setRestoreFailed(true);
+        setUiNotice("Connection interrupted. Refresh to reconnect to your account.");
+        return;
+      }
       tokenRef.current = null;
       setAuthError("Could not load your account. Please sign in again.");
       setToken(null);
@@ -704,16 +713,30 @@ export default function HomePage() {
     document.documentElement.classList.toggle("dark", isDark);
     // Retire persistent sessions from the old one-click demo.
     localStorage.removeItem("twiggy_genie_jwt");
-    const saved = sessionStorage.getItem(TOKEN_KEY);
-    if (saved) {
-      tokenRef.current = saved;
-      setToken(saved);
-      void refreshAllState().finally(() => setCheckingSession(false));
-    } else {
-      setCheckingSession(false);
-      // Start waking the API while the user fills out the form.
-      void fetch(`${API_URL}/api/health`, { cache: "no-store" }).catch(() => {});
-    }
+    sessionStorage.removeItem("twiggy_account_session");
+    const controller = new AbortController();
+    const { signal } = controller;
+    const unsubscribe = listenForAccountChange();
+    void restoreAccount(signal).then(async saved => {
+      if (signal.aborted) return;
+      if (saved) {
+        const invite = new URLSearchParams(window.location.search).get("group");
+        if (invite && /^[a-zA-Z0-9_-]+$/.test(invite)) {
+          window.location.replace("/group/" + invite);
+          return;
+        }
+        tokenRef.current = saved;
+        setToken(saved);
+        await refreshAllState();
+      } else {
+        void waitForService(API_URL, signal).catch(() => {});
+      }
+    }).catch(() => {
+      if (!signal.aborted) setRestoreFailed(true);
+    }).finally(() => {
+      if (!signal.aborted) setCheckingSession(false);
+    });
+    return () => { controller.abort(); unsubscribe(); };
   }, [refreshAllState]);
 
   const userAllergensKey = user?.allergens.join(",") ?? "";
@@ -978,8 +1001,6 @@ export default function HomePage() {
       if (authMode === "register" && (!regName.trim() || regAddress.trim().length < 5)) {
         throw new Error("Enter your name and a complete delivery address.");
       }
-      const endpoint =
-        authMode === "login" ? "/api/auth/login" : "/api/auth/register";
       const payload =
         authMode === "login"
           ? { email, password }
@@ -993,24 +1014,8 @@ export default function HomePage() {
               allergens: regAllergens,
               budget: Number(regBudget),
             };
-      const res = await fetch(`${API_URL}${endpoint}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      if (res.status >= 500 || !res.headers.get("content-type")?.includes("application/json")) {
-        throw new Error("The ordering service is starting up. Please try again in a minute.");
-      }
-      const data = (await res.json()) as {
-        token?: string;
-        user?: UserProfile;
-        message?: string;
-      };
-      if (!res.ok || !data.token) {
-        throw new Error(data.message || "Authentication failed");
-      }
+      const data = { token: await authenticate(API_URL, authMode, payload) };
       setPassword("");
-      sessionStorage.setItem(TOKEN_KEY, data.token);
       const invite = new URLSearchParams(window.location.search).get("group");
       if (invite && /^[a-zA-Z0-9_-]+$/.test(invite)) {
         window.location.replace("/group/" + invite);
@@ -1037,8 +1042,13 @@ export default function HomePage() {
     }
   }, [showFloatingGenie, messages.length]);
 
-  function handleLogout() {
-    sessionStorage.removeItem(TOKEN_KEY);
+  async function handleLogout() {
+    try {
+      await signOut();
+    } catch {
+      setUiNotice("Sign-out failed. Reconnect and try again.");
+      return;
+    }
     // Drop all in-memory chat, profile and checkout data on account change.
     tokenRef.current = null;
     setToken(null);
@@ -2648,9 +2658,20 @@ export default function HomePage() {
 
   // ==================== LOGGED-OUT ROYAL INDIGO & TEAL HERO ====================
   if (checkingSession) {
-    return <main role="status" className="grid min-h-screen place-items-center bg-indigo-50 font-bold text-indigo-800">Opening Twiggy Genie…</main>;
+    return <main role="status" className="grid min-h-screen place-items-center bg-indigo-50 font-bold text-indigo-800">Connecting to Twiggy Genie…</main>;
   }
 
+  if (restoreFailed && !user) {
+    return (
+      <main className="grid min-h-screen place-items-center bg-indigo-50 px-6">
+        <section role="alert" className="max-w-sm rounded-3xl bg-white p-8 text-center text-slate-800">
+          <h1 className="text-xl font-bold">Connection interrupted</h1>
+          <p className="my-4">We couldn’t load your account. Retry when the service is available.</p>
+          <button onClick={() => window.location.reload()} className="rounded-xl bg-indigo-700 px-6 py-3 text-white">Retry</button>
+        </section>
+      </main>
+    );
+  }
   if (!token || !user) {
     return (
       <main className="min-h-screen bg-[#F5F7FF] px-4 py-8 sm:py-12">
@@ -2821,6 +2842,10 @@ export default function HomePage() {
                   </>
                 )}
 
+                <p role="status" className="text-xs text-slate-600">
+                  {authBusy ? "Connecting… The first visit may take a minute. You can stay on this page."
+                    : "Stay signed in for up to 14 days on this browser. Sign out on shared devices."}
+                </p>
                 {authError && (
                   <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-2.5 text-rose-700">
                     {authError}

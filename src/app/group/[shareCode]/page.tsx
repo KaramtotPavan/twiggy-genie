@@ -1,5 +1,7 @@
 "use client";
 
+import { restoreAccount, listenForAccountChange } from "../../account/sessionClient";
+
 import { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import {
@@ -73,18 +75,21 @@ export default function GroupOrderPage() {
 
   const [session, setSession] = useState("");
   useEffect(() => {
-    const token = sessionStorage.getItem("twiggy_account_session");
+    const controller = new AbortController();
+    const unsubscribe = listenForAccountChange();
     const login = () => window.location.replace("/?group=" + encodeURIComponent(shareCode));
-    if (!token) { login(); return; }
     let active = true;
-    void fetch(API_URL + "/api/profile", { headers: { Authorization: "Bearer " + token } })
-      .then(async res => {
+    void restoreAccount(controller.signal).then(async token => {
         if (!active) return;
-        if (res.status === 401) { sessionStorage.removeItem("twiggy_account_session"); login(); return; }
+        if (!token) { login(); return; }
+        const res = await fetch(API_URL + "/api/profile", {
+          headers: { Authorization: "Bearer " + token }, signal: controller.signal,
+        });
+        if (res.status === 401) { login(); return; }
         if (!res.ok) throw new Error();
         const { user } = await res.json();
         if (!active) return;
-        if (!user || user.isEvalUser) { sessionStorage.removeItem("twiggy_account_session"); login(); return; }
+        if (!user || user.isEvalUser) { login(); return; }
         setGuestName(user.name);
         setDiet(user.diet);
         setAllergens(user.allergens);
@@ -92,7 +97,7 @@ export default function GroupOrderPage() {
         setSession(token);
       })
       .catch(() => { if (active) setError("Could not load your account. Refresh to retry."); });
-    return () => { active = false; };
+    return () => { active = false; controller.abort(); unsubscribe(); };
   }, [shareCode]);
 
   const loadGroupState = useCallback(async () => {
