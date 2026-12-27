@@ -11,7 +11,7 @@ The official catalogue contains **120 restaurants and 3,000 dishes** across Beng
 ## Try the demo
 
 1. Open the [web app](https://twiggy-genie-nine-peach.vercel.app/) and sign in or choose **Create Account**. For testing, use a fictional delivery address in Bengaluru, select vegetarian, set a ₹350 budget and check peanut.
-2. Open **Genie AI** and ask “Show me spicy vegetarian options under ₹300 with no peanuts.” Inspect the suggestions, tool calls and cart.
+2. Open **Genie AI** and ask “Show me spicy vegetarian options under ₹300 with no peanuts.” Inspect the filtered suggestions, menu allergen labels and cart.
 3. Choose a suitable result and ask “Add the first one.” Try “Make it two” to check how the total changes against the budget.
 4. Ask to preview the order. Review the items, fees and total. Say “yes” only if you want to place a simulated order, then open **Orders** to track it.
 
@@ -51,6 +51,50 @@ token=$(curl -fsS "$origin/api/eval/token" \
 ```
 
 Use `$token` privately. Keep tokens out of screenshots, logs and commits. For local testing, change the origin to `http://localhost:4000` and connect to `http://localhost:4000/mcp`.
+
+### Connect Claude Desktop on Windows or macOS
+
+The desktop adapter connects Claude's local stdio interface to Twiggy's hosted Streamable HTTP server. It creates a fresh simulated Chennai profile on first use (vegetarian, peanut excluded, ₹500). Each adapter process keeps its own session in memory. Restarting it creates another demo user. Your existing browser login is separate.
+
+1. Install Claude Desktop, Git and Node.js 24 LTS. Fully quit Claude Desktop.
+2. From the current repository root, run the commands below. Keep the project in this location because Claude launches the script by absolute path.
+
+```sh
+npm ci
+node scripts/install-claude.mjs
+```
+
+3. Wait for [API health](https://twiggy-genie-ofxv.onrender.com/api/health) to report `ok`. Reopen Claude Desktop and look for **twiggy** in its tools. Keep approval prompts enabled.
+4. Ask “Use Twiggy to find vegetarian masala dosa in Chennai under ₹500 without peanuts. Check the listed allergens. Show me options and wait.” Then ask “Add the first option and preview the full bill. Do not place an order.” Only approve a simulated order after reviewing the preview.
+
+The installer preserves unrelated settings, backs up an existing nonempty configuration, and refuses to overwrite a different `twiggy` entry. To disconnect, quit Claude and remove just `mcpServers.twiggy` in its configuration. The adapter also accepts an optional `TWIGGY_MCP_TOKEN` from a private process environment. Never commit a token or paste one into chat. Only use a token belonging to the intended test account.
+
+### Check the client connection
+
+With Node 24.22.1 or newer in the 24.x line, run the same adapter independently from the repository root.
+
+```sh
+npx --yes @modelcontextprotocol/inspector@2.21.0 --cli --method tools/list node scripts/claude-twiggy.mjs
+```
+
+For a direct connection, launch `npx --yes @modelcontextprotocol/inspector@2.21.0 --web` locally. Use the Streamable HTTP endpoint above, set the bearer header privately and list tools. Start with `view_cart`. Do not publish your Inspector settings or raw responses.
+
+**Verification on 27 December 2026** — Inspector CLI 2.21.0 discovered 18 tools with input and output schemas on Render and called all 18 with a disposable profile. The desktop adapter was separately tested through Inspector using a temporary Claude-format configuration. It listed 18 tools and returned 12 dosa results. Inspector reported zero schema portability errors and 42 warnings across 14 tools. The verification environment required forwarding its HTTPS proxy and CA settings to the stdio subprocess. On managed networks check the subprocess network settings if discovery fails. Claude Desktop itself and ChatGPT were not tested.
+
+| Hosted check | Observed outcome |
+| --- | --- |
+| Peanut-tagged D0010 and two portions of D0001 with a ₹500 cap | `ALLERGEN_BLOCKED` and `BUDGET_EXCEEDED` |
+| Checkout without a preview ID | `MISSING_CONFIRMATION_ID` |
+| One D0001 with a valid preview | Simulated placement, tracking, cancellation and history calls succeeded |
+| Six D0001 after a test budget increase | `HIGH_VALUE_CONFIRMATION_REQUIRED` until the separate approval call. Removed the items without placing this order. |
+
+The SDK check also verified that a second user could neither see the first cart nor use its preview ID. Reproduce that subset with the following PowerShell commands. The test creates disposable users and does not require a model key.
+
+```powershell
+$env:TEST_API = "https://twiggy-genie-ofxv.onrender.com"
+$env:TEST_WEB = "https://twiggy-genie-nine-peach.vercel.app"
+node scripts/judge-check.mjs
+```
 
 ### Tool reference
 
