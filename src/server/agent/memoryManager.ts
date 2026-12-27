@@ -80,6 +80,10 @@ function sanitizeMemory(raw: unknown): ConversationMemoryState {
   };
 }
 
+// Both messages are inserted in one transaction and can share a timestamp.
+// Break ties with the user before the assistant, including when restoring a session.
+const turnOrder = [{ createdAt: "asc" as const }, { role: "desc" as const }, { id: "asc" as const }];
+
 export async function listUserConversations(userId: string) {
   const rows = await prisma.conversation.findMany({
     where: { userId },
@@ -87,7 +91,7 @@ export async function listUserConversations(userId: string) {
     take: 25,
     include: {
       messages: {
-        orderBy: { createdAt: "desc" },
+        orderBy: [{ createdAt: "desc" }, { role: "asc" }, { id: "desc" }],
         take: 1,
         select: { text: true, role: true, createdAt: true },
       },
@@ -136,7 +140,7 @@ export async function getUserConversationWithMessages(
   const conv = await prisma.conversation.findFirst({
     where: { id: conversationId, userId },
     include: {
-      messages: { orderBy: { createdAt: "asc" }, take: 80 },
+      messages: { orderBy: turnOrder, take: 80 },
     },
   });
   if (!conv) return null;
@@ -167,7 +171,7 @@ export async function ensureConversationForUser(
   if (conversationId) {
     const existing = await prisma.conversation.findFirst({
       where: { id: conversationId, userId },
-      include: { messages: { orderBy: { createdAt: "asc" }, take: 60 } },
+      include: { messages: { orderBy: turnOrder, take: 60 } },
     });
     if (existing) {
       return {
