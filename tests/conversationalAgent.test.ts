@@ -257,6 +257,42 @@ describe("Conversational Genie Agent, Memory, Failover & 20-Scenario Suite", () 
     expect(await prisma.order.count({where:{userId:user.id}})).toBe(0);
   });
 
+  it("answers how-to requests without sharing, then creates a private group invite on request", async () => {
+    const userId = userA.id;
+    const code = async () => (await prisma.cart.findUnique({where:{userId}}))?.shareCode;
+    const initial = await code();
+    const guide = await sendTurn("How to generate a group order link?");
+    expect(guide.mode).toBe("app-guide");
+    expect(guide.text).toContain("Create invite link");
+    expect(await code()).toBe(initial);
+    const conversationId = guide.conversationId!;
+    const created = await sendTurn("Generate the link", {conversationId});
+    expect(created.text).toMatch(/invite is ready/i);
+    const invite = await code();
+    expect(invite).toBeTruthy();
+    const stored = await getUserConversationWithMessages(userId,conversationId);
+    expect(JSON.stringify(stored)).not.toContain(invite!);
+    expect(JSON.stringify(stored)).toContain("data-appGuide");
+    const cart = await sendTurn("How do I check my cart?");
+    expect(cart.text).toContain("**Cart**");
+    expect(cart.tools).toHaveLength(0);
+    const revoked = await fetch(baseUrl+"/api/group-cart/share",{method:"DELETE",headers:{Authorization:"Bearer "+userAToken}});
+    expect(revoked.ok).toBe(true);
+  });
+
+  it("returns Telugu in Latin letters for recommendations and guidance",async () => {
+    const result = await sendTurn("gussest some biryani and guide me in telugu",{modelCandidatesOverride:[]});
+    expect(result.tools[0].toolName).toBe("search_restaurants");
+    expect(result.text).not.toMatch(/[\u0C00-\u0C7F]/);
+    expect(result.text).toMatch(/mee|meeku/i);
+    const dosa = await sendTurn("Suggest dosa and guide me in Telugu", {modelCandidatesOverride:[]});
+    expect(dosa.text).toMatch(/Meeku edi kavali/i);
+    expect(dosa.text).not.toMatch(/[\u0C00-\u0C7F]/);
+    const help = await sendTurn("How to check my cart in Telugu?");
+    expect(help.text).toMatch(/chusaka/);
+    expect(help.text).not.toMatch(/[\u0C00-\u0C7F]/);
+  });
+
   it("filters saved and chat allergens and rechecks the displayed dosas over MCP", async () => {
     const first = await sendTurn("order me any masala dosa without peanuts");
     expect(first.text).toMatch(/excluded peanut/i);

@@ -38,7 +38,7 @@ function getLangHint(lang?: string | null): string {
     case "hi":
       return "Hinglish or Hindi (transcribe Hinglish naturally in Roman script and numbers as digits)";
     case "te":
-      return "Telugu or English (transcribe naturally with dish names and numbers as digits)";
+      return "Telugu and English, including code-switching. Write Telugu in Latin letters, keep English dish names, preserve negations and exclusions, and use digits for numbers";
     default:
       return "Indian English (transcribe naturally with Indian dish names, restaurant names, and numbers as digits)";
   }

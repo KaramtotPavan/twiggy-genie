@@ -19,6 +19,13 @@ The official catalogue contains **120 restaurants and 3,000 dishes** across Beng
 
 The free Render service can sleep when idle. If the first sign-in returns a gateway error, wait for [API health](https://twiggy-genie-ofxv.onrender.com/api/health) to report `ok`, then retry sign-in. Check order history before retrying any interrupted checkout.
 
+### Voice and in-app help
+
+- Open the floating Genie bubble or the **Genie AI** tab. Ask “How do I check my cart?” for directions or “Open my cart” to go there. **App help** shows shortcuts to profile, support, menus, group ordering, voice and orders.
+- Ask “How do I create a group order link?” for instructions. “Create a group order link” explicitly requests an invite through the authenticated group API. The current link is read from your cart and kept out of saved chat text.
+- Tap the mic, speak, pause as needed and tap again to finish. Review the draft before sending. The full chat optionally supports sending on an explicit stop. If the browser ends dictation unexpectedly, check the draft and tap again to continue.
+- Choose **Telugu (ABC)** or ask “Suggest biryani and guide me in Telugu” for conversational Telugu in Latin letters. Turn on the speaker to choose an installed voice. Available languages and voice quality depend on the browser and device. Browser recognition or the audio transcription fallback can use network services.
+
 ### Try edits and group ordering
 
 - Open **Genie activity** under a reply to see which operations ran and whether they completed. Private tool payloads stay out of this panel.

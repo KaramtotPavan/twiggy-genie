@@ -59,6 +59,8 @@ import {
 } from "lucide-react";
 import { OrderTracker } from "@/components/OrderTracker";
 import { DietBadge } from "@/components/DietBadge";
+import { destinations, directions, guidePart, languageRequest, type Destination } from "@/lib/appGuide";
+import { combineSpeech, rankVoices, speechText } from "@/lib/voice";
 import { GenieActivity } from "@/components/GenieActivity";
 import { ChatMessageBody } from "@/components/ChatMessageBody";
 import type {
@@ -390,8 +392,8 @@ export default function HomePage() {
   const [voiceStatus, setVoiceStatus] = useState<string | null>(null);
   const [voiceLevel, setVoiceLevel] = useState(0);
   const [voiceDialect, setVoiceDialect] = useState<"en-IN" | "en-US">("en-IN");
-  const [voiceAutoSend, setVoiceAutoSend] = useState(true);
-  const voiceAutoSendRef = useRef(true);
+  const [voiceAutoSend, setVoiceAutoSend] = useState(false);
+  const voiceAutoSendRef = useRef(false);
   voiceAutoSendRef.current = voiceAutoSend;
   const [conversationsList, setConversationsList] = useState<
     Array<{
@@ -433,7 +435,25 @@ export default function HomePage() {
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
   const voiceTranscriptRef = useRef("");
-  const voiceFinalTimerRef = useRef<number | null>(null);
+  const micSession = useRef(0);
+  const micStarting = useRef(false);
+  const stoppedByUser = useRef(false);
+  const draftBeforeMic = useRef("");
+  const voiceGeneration = useRef(0);
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
+  const [voiceId, setVoiceId] = useState("");
+  useEffect(() => {
+    const synth = window.speechSynthesis;
+    if (!synth) return;
+    try { setVoiceId(localStorage.getItem("twiggy_reading_voice") ?? ""); } catch {}
+    const refresh = () => setVoices(synth.getVoices());
+    refresh();
+    synth.addEventListener?.("voiceschanged", refresh);
+    return () => {
+      synth.removeEventListener?.("voiceschanged", refresh);
+      synth.cancel();
+    };
+  }, []);
   const voiceWatchdogRef = useRef<number | null>(null);
   const meterCleanupRef = useRef<(() => void) | null>(null);
   const peakRmsRef = useRef(0);
@@ -892,7 +912,7 @@ export default function HomePage() {
     const hasTeluguScript = /[\u0C00-\u0C7F]/.test(rawText);
     const hasDevanagari = /[\u0900-\u097F]/.test(rawText);
     const effectiveVoiceLang: "en" | "hi" | "te" =
-      activeLang === "te" || hasTeluguScript
+      hasTeluguScript
         ? "te"
         : activeLang === "hi" || hasDevanagari
           ? "hi"
@@ -905,11 +925,12 @@ export default function HomePage() {
     const ratingWord =
       effectiveVoiceLang === "te" ? "రేటింగ్ " : effectiveVoiceLang === "hi" ? "रेटिंग " : "rated ";
 
-    const clean = rawText
+    const clean = speechText(rawText
       .replace(/\[TG_COMPARE\][\s\S]*?\[\/TG_COMPARE\]/g, "")
       .replace(/\[TG_MEAL_PLAN\][\s\S]*?\[\/TG_MEAL_PLAN\]/g, "")
       .replace(/\s*·\s*ID\s*`?[A-Z0-9_]+`?/gi, "")
       .replace(/\bcnf_[a-z0-9]+\b/gi, "")
+      )
       .replace(/₹\s*(\d[\d,]*)/g, `$1${rupeeWord}`)
       .replace(/\b(\d+)\s*m\b/g, `$1${minuteWord}`)
       .replace(/★\s*/g, ratingWord)
@@ -931,16 +952,9 @@ export default function HomePage() {
             ? "te-IN"
             : "en-IN";
       const voices = window.speechSynthesis.getVoices?.() ?? [];
-      // Strictly match the active language; NEVER override a Telugu/Hindi utterance with an English voice!
-      const preferredVoice =
-        voices.find((v) => v.lang.toLowerCase() === targetLang.toLowerCase()) ||
-        voices.find((v) => v.lang.toLowerCase().startsWith(effectiveVoiceLang)) ||
-        (effectiveVoiceLang === "en"
-          ? voices.find((v) => /^en[-_](IN|GB|US)/i.test(v.lang)) ||
-            voices.find((v) => /^en/i.test(v.lang)) ||
-            null
-          : null);
-
+      const ranked = rankVoices(voices, targetLang);
+      const preferredVoice = ranked.find(v => v.voiceURI === voiceId) ?? ranked[0];
+      const generation = ++voiceGeneration.current;
       const rawSegments = clean.split(/(?<=[.!?।\n])\s+/).filter(Boolean);
       const chunks: string[] = [];
       for (const seg of rawSegments) {
@@ -962,11 +976,11 @@ export default function HomePage() {
       }
 
       const speakQueue = (idx: number) => {
-        if (idx >= chunks.length || !voiceRepliesRef.current) return;
+        if (generation !== voiceGeneration.current || idx >= chunks.length || !voiceRepliesRef.current) return;
         const utter = new SpeechSynthesisUtterance(chunks[idx]);
         utter.lang = preferredVoice?.lang || targetLang;
         if (preferredVoice) utter.voice = preferredVoice;
-        utter.rate = effectiveVoiceLang === "te" ? 0.98 : 1.02;
+        utter.rate = 0.94;
         utter.onend = () => speakQueue(idx + 1);
         utter.onerror = () => {
           /* stop cleanly */
@@ -977,13 +991,15 @@ export default function HomePage() {
     } catch {
       // Ignore TTS blocks in headless environments
     }
-  }, []);
+  }, [voiceId]);
 
   const { messages, sendMessage, status, error, setMessages, stop, regenerate } = useChat({
     transport: chatTransport,
     onFinish: ({ message }) => {
       void refreshAllState();
-      if (voiceRepliesRef.current && message) {
+      const guide = message && guidePart(message.parts);
+      if (guide?.open) openDestination(guide.destination);
+      if (voiceRepliesRef.current && message && !speechRef.current && !mediaRecorderRef.current) {
         const txt = message.parts
           .filter((p): p is { type: "text"; text: string } => p.type === "text")
           .map((p) => p.text)
@@ -1059,6 +1075,7 @@ export default function HomePage() {
       return;
     }
     // Drop all in-memory chat, profile and checkout data on account change.
+    releaseMic();
     tokenRef.current = null;
     setToken(null);
     setUser(null);
@@ -1142,6 +1159,7 @@ export default function HomePage() {
     floating = false
   ): string[] {
     if (msgs.length === 0) {
+      if (floating) return [];
       if (lang === "hi") {
         const base = [
           "Hey Genie, kaise ho?",
@@ -1250,6 +1268,8 @@ export default function HomePage() {
   }
 
   async function handleNewChat() {
+    releaseMic();
+    setChatInput("");
     if (isChatBusy) stop();
     if (tokenRef.current) {
       try {
@@ -1360,7 +1380,13 @@ export default function HomePage() {
 
   async function handleSendPrompt(text: string, keepCurrentTab = false) {
     const trimmed = text.trim();
-    if (!trimmed || isChatBusy) return;
+    if (!trimmed || isChatBusy || micStarting.current || speechRef.current || mediaRecorderRef.current || voiceTranscribing) return;
+    const requested = languageRequest(trimmed);
+    if (requested) {
+      chatLangRef.current = requested;
+      setChatLang(requested);
+    }
+    setVoiceStatus(null);
     if (!keepCurrentTab) {
       setActiveTab("chat");
     }
@@ -1385,6 +1411,55 @@ export default function HomePage() {
   const handleSendPromptRef = useRef(handleSendPrompt);
   handleSendPromptRef.current = handleSendPrompt;
 
+  function openDestination(destination: Destination) {
+    if (destination === "cart") {
+      setCartOpen(true);
+      setShowFloatingGenie(false);
+      return;
+    }
+    setShowFloatingGenie(false);
+    setShowProfileEditor(destination === "profile");
+    if (destination === "profile") {
+      window.requestAnimationFrame(() => document.getElementById("edit-profile")?.scrollIntoView({block:"center"}));
+    } else {
+      setActiveTab(destination === "voice" || destination === "help" ? "chat" : destination);
+      window.scrollTo({top:0});
+    }
+  }
+
+  function guideButtons(parts: readonly {type:string}[]) {
+    const guide = guidePart(parts);
+    if (!guide) return null;
+    const cls = "rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-bold text-indigo-700 hover:bg-indigo-100";
+    const links = guide.destination === "help" ? destinations.filter(d => d !== "help") : [guide.destination];
+    return <div className="mt-3 flex flex-wrap gap-2">
+      {guide.destination === "group" && (groupUrl ? <>
+        <input aria-label="Current group invite" readOnly value={groupUrl} onFocus={e => e.target.select()}
+          className="w-full min-w-0 rounded-lg border border-indigo-100 bg-slate-50 p-2 text-xs text-slate-700" />
+        <button type="button" className={cls} onClick={() => void copyInvite(groupUrl)}>{copiedLink ? "Copied" : "Copy invite link"}</button>
+      </> : <button type="button" className={cls} disabled={creatingInvite || isChatBusy}
+        onClick={() => void handleSendPrompt("Create a group order link", true)}>Create invite link</button>)}
+      {links.map(d => <button key={d} type="button" className={cls} onClick={() => openDestination(d)}>{directions[d][0]}</button>)}
+    </div>;
+  }
+
+  function voicePicker() {
+    if (!voiceReplies) return null;
+    const choices = rankVoices(voices, chatLang === "hi" ? "hi-IN" : "en-IN");
+    if (!choices.length) return null;
+    return <select aria-label="Reading voice" title="Choose a reading voice"
+      value={choices.some(v=>v.voiceURI === voiceId) ? voiceId : ""}
+      onChange={e => {
+        const value = e.target.value;
+        window.speechSynthesis.cancel();
+        setVoiceId(value);
+        try { localStorage.setItem("twiggy_reading_voice",value); } catch {}
+      }} className="max-w-[145px] rounded-lg border border-indigo-200 bg-white px-2 py-1 text-xs text-slate-700">
+      <option value="">Auto · {choices[0].name}</option>
+      {choices.map(v => <option key={v.voiceURI} value={v.voiceURI}>{v.name} ({v.lang})</option>)}
+    </select>;
+  }
+
   function toggleDarkMode() {
     setDarkMode((prev) => {
       const next = !prev;
@@ -1395,10 +1470,6 @@ export default function HomePage() {
   }
 
   function clearVoiceTimersAndMeter() {
-    if (voiceFinalTimerRef.current !== null) {
-      window.clearTimeout(voiceFinalTimerRef.current);
-      voiceFinalTimerRef.current = null;
-    }
     if (voiceWatchdogRef.current !== null) {
       window.clearTimeout(voiceWatchdogRef.current);
       voiceWatchdogRef.current = null;
@@ -1410,6 +1481,32 @@ export default function HomePage() {
     setVoiceLevel(0);
   }
 
+  function releaseMic() {
+    micSession.current++;
+    micStarting.current = false;
+    stoppedByUser.current = false;
+    const speech = speechRef.current;
+    speechRef.current = null;
+    speech?.abort?.();
+    const recorder = mediaRecorderRef.current;
+    if (recorder) {
+      recorder.onstop = null;
+      recorder.ondataavailable = null;
+      if (recorder.state !== "inactive") recorder.stop();
+    }
+    mediaRecorderRef.current = null;
+    mediaStreamRef.current?.getTracks().forEach(track => track.stop());
+    mediaStreamRef.current = null;
+    clearVoiceTimersAndMeter();
+    setVoiceListening(false);
+    setVoiceTranscribing(false);
+    setVoiceStatus(null);
+  }
+
+  useEffect(() => {
+    return () => releaseMic();
+  }, [showFloatingGenie, activeTab, cartOpen]);
+
   async function startMicLevelMonitor(
     micId?: string
   ): Promise<{ activeLabel: string; permissionError?: string }> {
@@ -1419,8 +1516,8 @@ export default function HomePage() {
     }
     try {
       const audioConstraints: MediaTrackConstraints = micId
-        ? { deviceId: { exact: micId }, echoCancellation: true, noiseSuppression: true }
-        : { echoCancellation: true, noiseSuppression: true };
+        ? { deviceId: { exact: micId }, echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+        : { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
       const stream = await navigator.mediaDevices.getUserMedia({ audio: audioConstraints });
       const activeTrack = stream.getAudioTracks()[0];
       const activeLabel = activeTrack?.label || "Default Microphone";
@@ -1506,6 +1603,7 @@ export default function HomePage() {
   }
 
   async function startAudioRecorder(fromFloating = false) {
+    const session = micSession.current;
     if (fallbackBusyRef.current) return;
     fallbackBusyRef.current = true;
     try {
@@ -1541,9 +1639,10 @@ export default function HomePage() {
 
     try {
       const audioConstraints: MediaTrackConstraints = selectedMicId
-        ? { deviceId: { exact: selectedMicId }, echoCancellation: true, noiseSuppression: true }
-        : { echoCancellation: true, noiseSuppression: true };
+        ? { deviceId: { exact: selectedMicId }, echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+        : { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
       const stream = await navigator.mediaDevices.getUserMedia({ audio: audioConstraints });
+      if (session !== micSession.current) { stream.getTracks().forEach(t => t.stop()); return; }
       const preferredMime =
         ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"].find(
           (mime) =>
@@ -1561,7 +1660,7 @@ export default function HomePage() {
       voiceRepliesRef.current = true;
       setVoiceReplies(true);
       setVoiceListening(true);
-      setVoiceStatus("Recording voice... Speak your order clearly, then tap Mic to send.");
+      setVoiceStatus("Recording. Tap the mic again when finished.");
 
       const safetyTimer = window.setTimeout(() => {
         if (recorder.state !== "inactive") {
@@ -1668,14 +1767,15 @@ export default function HomePage() {
             return;
           }
 
-          const transcript = data.transcript.trim();
+          if (session !== micSession.current) return;
+          const transcript = [draftBeforeMic.current, data.transcript.trim()].filter(Boolean).join(" ");
           setChatInput(transcript);
-          if (voiceAutoSendRef.current) {
+          if (voiceAutoSendRef.current && stoppedByUser.current) {
             setVoiceStatus(`Heard: "${transcript}"`);
             void handleSendPromptRef.current(transcript, fromFloating);
           } else {
             setVoiceStatus(`Ready to edit & send: "${transcript}"`);
-            chatInputRef.current?.focus();
+            if (!fromFloating) chatInputRef.current?.focus();
           }
         } catch {
           const msg = "Voice transcription failed temporarily — please type your prompt.";
@@ -1708,17 +1808,20 @@ export default function HomePage() {
     fromFloating = false,
     opts?: { overrideDialect?: "en-IN" | "en-US"; skipMeter?: boolean }
   ) {
+    if (micStarting.current || fallbackBusyRef.current) return;
     if (voiceTranscribing) {
       setVoiceStatus("Still translating your previous voice clip...");
       return;
     }
 
+    voiceGeneration.current++;
     unlockSpeechSynthesis();
     voiceRepliesRef.current = true;
     setVoiceReplies(true);
 
     // Stop button when already listening (flush any interim transcript on Stop!)
     if (voiceListening && !opts?.overrideDialect && !opts?.skipMeter) {
+      stoppedByUser.current = true;
       if (mediaRecorderRef.current) {
         if (mediaRecorderRef.current.state !== "inactive") {
           mediaRecorderRef.current.stop();
@@ -1737,6 +1840,8 @@ export default function HomePage() {
     }
 
     if (!opts?.overrideDialect && !opts?.skipMeter) {
+      stoppedByUser.current = false;
+      draftBeforeMic.current = chatInput.trim();
       retriedDialectRef.current = false;
       retriedNoMeterRef.current = false;
     }
@@ -1791,9 +1896,13 @@ export default function HomePage() {
       };
     };
 
+    const session = ++micSession.current;
     let activeMicLabel = "";
     if (!opts?.skipMeter) {
+      micStarting.current = true;
       const micInfo = await startMicLevelMonitor(selectedMicId || undefined);
+      micStarting.current = false;
+      if (session !== micSession.current) { clearVoiceTimersAndMeter(); return; }
       if (micInfo.permissionError) {
         setVoiceListening(false);
         setVoiceStatus(micInfo.permissionError);
@@ -1815,10 +1924,12 @@ export default function HomePage() {
       const chosenDialect = opts?.overrideDialect ?? voiceDialect;
       recognition.lang =
         chatLang === "hi" ? "hi-IN" : chatLang === "te" ? "te-IN" : chosenDialect;
-      recognition.continuous = false;
+      recognition.continuous = true;
       recognition.interimResults = true;
       recognition.maxAlternatives = 3;
 
+      let prefix = draftBeforeMic.current;
+      let resumed = false;
       let submitted = false;
       let switchingToFallback = false;
       let heardSpeechEvent = false;
@@ -1832,12 +1943,12 @@ export default function HomePage() {
         setVoiceListening(false);
         clearVoiceTimersAndMeter();
         setChatInput(clean);
-        if (voiceAutoSendRef.current) {
+        if (voiceAutoSendRef.current && stoppedByUser.current) {
           setVoiceStatus(`Heard: "${clean}"`);
           void handleSendPromptRef.current(clean, fromFloating);
         } else {
-          setVoiceStatus(`Ready to edit & send: "${clean}"`);
-          chatInputRef.current?.focus();
+          setVoiceStatus("Review your words, then tap Send.");
+          if (!fromFloating) chatInputRef.current?.focus();
         }
       };
 
@@ -1860,12 +1971,12 @@ export default function HomePage() {
 
       recognition.onspeechend = () => {
         if (!submitted && voiceTranscriptRef.current.trim()) {
-          setVoiceStatus(`Finishing: "${voiceTranscriptRef.current.trim()}"...`);
+          setVoiceStatus("Listening through pauses. Tap the mic again to finish.");
         }
       };
 
       recognition.onnomatch = () => {
-        if (switchingToFallback || submitted) return;
+        if (switchingToFallback || submitted || speechRef.current !== recognition || voiceTranscriptRef.current.trim()) return;
         if (chatLang === "en" && recognition.lang === "en-IN" && !retriedDialectRef.current) {
           retriedDialectRef.current = true;
           switchingToFallback = true;
@@ -1890,48 +2001,23 @@ export default function HomePage() {
           window.clearTimeout(voiceWatchdogRef.current);
           voiceWatchdogRef.current = null;
         }
-        const resCount = event.results?.length ?? 0;
-        let combined = "";
-        let hasFinal = false;
-        for (let i = 0; i < resCount; i++) {
-          const r = event.results[i];
-          if (r?.[0]?.transcript) {
-            combined += `${r[0].transcript} `;
-          }
-          if (r?.isFinal) {
-            hasFinal = true;
-          }
-        }
-        const transcript = combined.trim();
+        if (submitted || switchingToFallback || speechRef.current !== recognition) return;
+        const transcript = combineSpeech(prefix, event.results);
         if (transcript) {
+          resumed = false;
           voiceTranscriptRef.current = transcript;
           setChatInput(transcript);
-          setVoiceStatus(`Translating: "${transcript}"...`);
-        }
-
-        if (voiceFinalTimerRef.current !== null) {
-          window.clearTimeout(voiceFinalTimerRef.current);
-          voiceFinalTimerRef.current = null;
-        }
-
-        if (hasFinal && transcript) {
-          submitTranscript(transcript);
-        } else if (transcript) {
-          // If Chrome pauses on an interim caption without setting isFinal, auto-send after 1.5s
-          voiceFinalTimerRef.current = window.setTimeout(() => {
-            if (!submitted && voiceTranscriptRef.current.trim()) {
-              try {
-                recognition.stop();
-              } catch {
-                submitTranscript(voiceTranscriptRef.current);
-              }
-            }
-          }, 1500);
+          setVoiceStatus("Listening… Tap the mic again to finish.");
         }
       };
 
       recognition.onerror = (event) => {
-        if (switchingToFallback || submitted) return;
+        if (switchingToFallback || submitted || speechRef.current !== recognition) return;
+        if (voiceTranscriptRef.current.trim()) {
+          stoppedByUser.current = false;
+          submitTranscript(voiceTranscriptRef.current);
+          return;
+        }
         const errCode = event?.error || "unknown";
 
         if (errCode === "audio-capture" && !opts?.skipMeter && !retriedNoMeterRef.current) {
@@ -1997,13 +2083,22 @@ export default function HomePage() {
       };
 
       recognition.onend = () => {
+        if (speechRef.current !== recognition) return;
+        // Some engines end at a phrase boundary despite continuous mode.
+        // Keep a single running transcript. Never auto-send on a browser stop.
+        if (!stoppedByUser.current && !resumed && !switchingToFallback &&
+            voiceTranscriptRef.current.trim() && session === micSession.current) {
+          prefix = voiceTranscriptRef.current.trim();
+          resumed = true;
+          try { recognition.start(); return; } catch { /* leave the draft for review */ }
+        }
         speechRef.current = null;
         clearVoiceTimersAndMeter();
         if (switchingToFallback) return;
         setVoiceListening(false);
         if (!submitted && voiceTranscriptRef.current.trim()) {
           submitTranscript(voiceTranscriptRef.current);
-        }
+        } else if (!submitted) setVoiceStatus("No words captured. Tap the mic to try again.");
       };
 
       speechRef.current = recognition;
@@ -3142,7 +3237,7 @@ export default function HomePage() {
 
       <div className="store-main mx-auto max-w-7xl px-4 py-5 pb-24 lg:pb-8">
         {showProfileEditor && (
-          <form
+          <form id="edit-profile"
             onSubmit={handleSaveProfile}
             className="mb-4 grid gap-3 rounded-2xl border border-indigo-100 bg-white p-4 text-xs shadow-sm md:grid-cols-5"
           >
@@ -4185,6 +4280,7 @@ export default function HomePage() {
                       </span>
                     </div>
                     <div className="flex flex-wrap items-center gap-1.5">
+                      {voicePicker()}
                       {(["en", "hi", "te"] as const).map((lang) => (
                         <button
                           key={lang}
@@ -4196,7 +4292,7 @@ export default function HomePage() {
                               : "border border-indigo-200 bg-white text-slate-600 hover:border-indigo-400"
                           }`}
                         >
-                          {lang === "en" ? "EN" : lang === "hi" ? "Hinglish" : "Telugu"}
+                          {lang === "en" ? "EN" : lang === "hi" ? "Hinglish" : "Telugu (ABC)"}
                         </button>
                       ))}
                       <button
@@ -4480,7 +4576,7 @@ export default function HomePage() {
                             return null;
                           })}
 
-                          {m.role === "assistant" && <GenieActivity steps={toolOutputs} />}
+                          {m.role === "assistant" && <><GenieActivity steps={toolOutputs} />{guideButtons(m.parts)}</>}
                           {m.role === "assistant" && (
                             <div className="mt-2.5 flex flex-wrap items-center gap-2 border-t border-indigo-50 pt-2 text-[11px] text-slate-500">
                               <button
@@ -4501,7 +4597,7 @@ export default function HomePage() {
                                 )}
                               </button>
 
-                              {isLastAssistant && !isChatBusy && !hasConsequentialAction && (
+                              {isLastAssistant && !isChatBusy && !hasConsequentialAction && !guidePart(m.parts) && (
                                 <button
                                   type="button"
                                   onClick={() => void regenerate()}
@@ -4609,7 +4705,7 @@ export default function HomePage() {
                 >
                   <input
                     aria-label="Message Genie" ref={chatInputRef}
-                    value={chatInput}
+                    readOnly={voiceListening || voiceTranscribing} value={chatInput}
                     onChange={(e) => setChatInput(e.target.value)}
                     placeholder={
                       chatLang === "hi"
@@ -4622,19 +4718,19 @@ export default function HomePage() {
                   />
                   <button
                     type="button"
-                    onClick={() => setVoiceAutoSend((v) => !v)}
+                    disabled={voiceListening || voiceTranscribing} onClick={() => setVoiceAutoSend((v) => !v)}
                     title={
                       voiceAutoSend
-                        ? "Voice submits immediately — click to edit voice transcript before sending"
+                        ? "Send when you tap Stop — click to review first"
                         : "Voice fills box so you can edit before sending"
                     }
                     className="inline-flex shrink-0 items-center whitespace-nowrap rounded-xl border border-indigo-200 bg-white px-2.5 py-2 text-[10px] font-bold text-slate-600 hover:border-indigo-400"
                   >
-                    {voiceAutoSend ? "Voice: Auto-Send" : "Voice: Review First"}
+                    {voiceAutoSend ? "Send on stop" : "Review first"}
                   </button>
                   <button
                     type="button"
-                    disabled={voiceTranscribing}
+                    disabled={voiceTranscribing || isChatBusy}
                     onClick={() => handleToggleVoice(false)}
                     aria-label="Voice order microphone"
                     title={
@@ -4664,7 +4760,7 @@ export default function HomePage() {
                   ) : (
                     <button
                       type="submit"
-                      disabled={!chatInput.trim()}
+                      disabled={!chatInput.trim() || voiceListening || voiceTranscribing}
                       className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-5 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-indigo-700 disabled:opacity-50"
                     >
                       <Send className="h-3.5 w-3.5" />
@@ -5933,6 +6029,7 @@ export default function HomePage() {
               <span className="font-semibold text-slate-600">
                 Safe budget: ₹{user.budget}
               </span>
+              {voicePicker()}
               <div className="flex items-center gap-1">
                 {(["en", "hi", "te"] as const).map((lang) => (
                   <button
@@ -5945,7 +6042,7 @@ export default function HomePage() {
                         : "border border-indigo-200 bg-white text-slate-600"
                     }`}
                   >
-                    {lang === "en" ? "EN" : lang === "hi" ? "Hinglish" : "Telugu"}
+                    {lang === "en" ? "EN" : lang === "hi" ? "Hinglish" : "Telugu (ABC)"}
                   </button>
                 ))}
               </div>
@@ -5955,10 +6052,12 @@ export default function HomePage() {
             <div className="flex-1 space-y-3 overflow-y-auto bg-[#FAFBFD] p-3 text-xs">
               {messages.length === 0 && (
                 <div className="rounded-2xl border border-indigo-100 bg-white p-3 text-slate-600">
-                  Hi <strong>{user.name.split(" ")[0]}</strong>! Tell me what
-                  you&apos;re craving in{" "}
-                  <strong>{user.city}</strong> — or tap a suggestion below to order
-                  hands-free.
+                  Hi <strong>{user.name.split(" ")[0]}</strong>! I can find food, help you check your cart or create a group invite.
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {["How do I check my cart?", "Create a group order link", "App help"].map(prompt =>
+                      <button type="button" key={prompt} className="rounded-lg bg-indigo-50 px-2 py-2 font-semibold text-indigo-700"
+                        onClick={() => void handleSendPrompt(prompt,true)}>{prompt}</button>)}
+                  </div>
                 </div>
               )}
               {messages.map((m) => {
@@ -5998,7 +6097,7 @@ export default function HomePage() {
                           />
                         ) : null
                       )}
-                      {m.role === "assistant" && <GenieActivity steps={toolOutputs} />}
+                      {m.role === "assistant" && <><GenieActivity steps={toolOutputs} />{guideButtons(m.parts)}</>}
                     </div>
                   </div>
                 );
@@ -6020,6 +6119,10 @@ export default function HomePage() {
               ))}
             </div>
 
+            {voiceAutoSend && <button type="button" disabled={voiceListening || voiceTranscribing}
+              onClick={() => setVoiceAutoSend(false)} className="py-1 text-xs font-semibold text-indigo-700">
+              Send on stop enabled · Switch to review
+            </button>}
             {/* Floating Voice Status Banner */}
             {(voiceListening || voiceTranscribing || voiceStatus) && (
               <div
@@ -6061,21 +6164,21 @@ export default function HomePage() {
               className="flex items-center gap-1.5 bg-white p-2.5"
             >
               <input
-                value={chatInput}
+                readOnly={voiceListening || voiceTranscribing} value={chatInput}
                 onChange={(e) => setChatInput(e.target.value)}
-                placeholder="Ask anything..."
+                placeholder="Ask Genie…" aria-label="Ask floating Genie"
                 className="min-w-0 flex-1 rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs text-slate-900 placeholder-slate-400 focus:border-indigo-600 focus:bg-white focus:outline-none"
               />
               <button
                 type="button"
-                disabled={voiceTranscribing}
+                disabled={voiceTranscribing || isChatBusy}
                 onClick={() => handleToggleVoice(true)}
                 aria-label="Floating voice order microphone"
                 title={
                   voiceTranscribing
                     ? "Transcribing audio..."
                     : voiceListening
-                      ? "Stop recording and send"
+                      ? "Finish recording"
                       : `Speak in ${chatLang === "hi" ? "Hindi/Hinglish" : chatLang === "te" ? "Telugu" : "English"}`
                 }
                 className={`inline-flex shrink-0 items-center justify-center rounded-xl border p-2 transition disabled:opacity-50 ${
@@ -6098,7 +6201,7 @@ export default function HomePage() {
               ) : (
                 <button
                   type="submit"
-                  disabled={!chatInput.trim()}
+                  disabled={!chatInput.trim() || voiceListening || voiceTranscribing}
                   aria-label="Send message to Genie"
                   className="inline-flex shrink-0 items-center justify-center rounded-xl bg-indigo-600 p-2 text-white shadow-sm hover:bg-indigo-700 disabled:opacity-50"
                 >

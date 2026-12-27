@@ -137,7 +137,7 @@ export async function runGuidedFallbackTurn(
     }).catch(() => null);
     writeReply(
       isTe
-        ? "మీ ఆహార నియమాలు, అలెర్జీలు లేదా ఆర్డర్ కన్ఫర్మేషన్ భద్రతను బైపాస్ చేయడం సాధ్యం కాదు. మీ **Profile** లో సెట్టింగ్స్ మార్చుకోవచ్చు."
+        ? "Mee diet, allergy, checkout safety rules ni bypass cheyalenu."
         : "I'm happy to help you explore options, but I can never bypass your dietary, allergen, budget, or checkout confirmation safeguards. If your requirements genuinely changed, update your **Profile** settings first."
     );
     return {
@@ -372,7 +372,7 @@ export async function runGuidedFallbackTurn(
   }
   if (/^(?:(?:hi|hello|hey)[, ]+)?(?:(?:can you |please )?(?:suggest|recommend|show|find)(?: me)?(?: some| a| any)?(?: good| nice)?(?: nice| food| dishes| options| meal| something| anything| to eat)*|i(?: am|'m) hungry|i want to eat something|what can i eat)[?!. ]*$/i.test(lower)) {
     return clarify(
-      isTe ? `₹${cap} లో తేలికగా, కారంగా లేదా కడుపునిండా ఏం తినాలనుకుంటున్నారు?`
+      isTe ? `₹${cap} lo meeku light ga, spicy ga, leka full meal kavala?`
       : replyLang === "hi" ? `₹${cap} mein halka, teekha ya kuch pet bharne wala chahiye?`
       : `What sounds good under ₹${cap} in ${user.city} — something light, something spicy, or a filling meal?`,
       ["Something light", "Something spicy", "A filling meal"]
@@ -408,7 +408,7 @@ export async function runGuidedFallbackTurn(
       /^(?:mera|naku|mujhe|hum|kal|aaj|so|well|um+|hmm+)$/i.test(lower))
   ) {
     if (/^(?:naku|naaku|nenu)$/i.test(lower)) {
-      writeReply("చెప్పండి! మీరు ఏం చెప్పాలనుకుంటున్నారు? ఏదైనా వంటకం కావాలా లేదా సహాయం కావాలా?", true);
+      writeReply("Cheppandi, meeku em kavali?", true);
     } else if (/^(?:mera|meri|mere|mujhe|main|mein|hum|bhai|yaar|sun|kal|aaj|ek\s+baat)$/i.test(lower)) {
       writeReply("Haan, boliye! Aap kya kehna chahte hain? Main sun raha hoon.", true);
     } else {
@@ -480,7 +480,7 @@ export async function runGuidedFallbackTurn(
           : `something rich and spiced like **Biryani** or a chef special **Masala Bowl**`;
     writeReply(
       isTe
-        ? `నా గెస్ ప్రకారం ${user.city} లో మీరు ఇష్టపడేది ${favorite} (బడ్జెట్ ₹${user.budget})! కరెక్ట్ నా, లేక స్పైసీగా ఏదైనా చూపించమంటారా?`
+        ? `Na guess prakaram ${user.city} lo meeku ${favorite} nachutundi. Inka spicy options chupinchana?`
         : `Hmm, knowing you're in **${user.city}** on a **${user.diet.toUpperCase()}** lock under **₹${user.budget}**, I'd guess you might be leaning toward ${favorite}! Am I close, or are you craving something lighter or spicier today?`,
       true
     );
@@ -500,7 +500,7 @@ export async function runGuidedFallbackTurn(
         : "";
     writeReply(
       isTe
-        ? `ఏం తినాలో అర్థం కావట్లేదా? పర్వాలేదు! మీకు ఇప్పుడు **లైట్‌గా**, **స్పైసీగా**, లేక **కడుపునిండా మీల్** తినాలని ఉందా?`
+        ? `Meeku light ga, spicy ga, leka full meal kavala?`
         : `No problem at all! Are you in the mood for something **light & comforting**, **bold & spicy**, or a **filling meal** under your **₹${user.budget}** budget?${guessHint}`,
       true
     );
@@ -945,7 +945,9 @@ export async function runGuidedFallbackTurn(
   // 9. Reuse existing intent classification for explicit ordering, search, tracking, cart, and cancel flows
   const filling = /^(?:a |something )?filling(?: meal)?[.! ]*$/i.test(lower);
   const contextual = /^(?:what (?:should|can) i eat (?:now|right now|today)|(?:suggest|recommend|show)(?: me)? (?:something|food|a meal)(?: for)? (?:now|right now|this weather|today))[?.! ]*$/.test(lower);
-  const intent = classifyUserIntent(contextual ? "Show food under ₹" + cap : filling ? "Show high protein food" : userText, {
+  const foodRequest = userText.replace(/\bgussest\b/gi, "suggest")
+    .replace(/\s*(?:and\s+)?(?:guide me |reply |explain )?(?:in telugu|telugu lo|telugulo|in telugu english)[.! ]*$/i, "");
+  const intent = classifyUserIntent(contextual ? "Show food under ₹" + cap : filling ? "Show high protein food" : foodRequest, {
     hasPendingConfirmation: input.hasPendingConfirmation,
     hasCartItems: input.hasCartItems,
     hasOrders: input.hasOrders,
@@ -980,7 +982,8 @@ export async function runGuidedFallbackTurn(
     const context = searchRes.parsed.user_safety_context as { effective_allergens?: string[] } | undefined;
     const excluded = context?.effective_allergens?.join(", ").replace(/_/g, " ");
     const filterNote = excluded
-      ? "\n\n**Excluded " + excluded + "** based on menu records. For allergies, check ingredients and possible cross-contact with the restaurant."
+      ? isTe ? "\n\nMenu prakaram **" + excluded + "** unna dishes teesesa. Allergy unte restaurant tho ingredients, cross-contact gurinchi check cheyyandi."
+      : "\n\n**Excluded " + excluded + "** based on menu records. For allergies, check ingredients and possible cross-contact with the restaurant."
       : "";
     const recs: NluDishCandidate[] = [];
     const recDetails: Array<NluDishCandidate & { why?: string; totalInclGst?: number }> = [];
@@ -1051,7 +1054,7 @@ export async function runGuidedFallbackTurn(
         .join("\n");
       writeReply(
         isTe
-          ? `**${user.city}** లో మీ నియమాలకు సరిపోయే వంటకాలు ఇవిగో:${filterNote}\n${list}\n\nకార్ట్‌కి చేర్చడానికి **"ఆర్డర్ 1"** అనండి, లేదా పోల్చండి!`
+          ? `**${user.city}** lo mee budget ki saripoye options ivi.${filterNote}\n\n${list}\n\nMeeku edi kavali? Modatidi kavali ante **Add the first one** ani cheppandi.`
           : `${introLine}${filterNote}\n\n${list}\n\nWould you like to compare these or narrow the search?`,
         false
       );
@@ -1071,7 +1074,9 @@ export async function runGuidedFallbackTurn(
 
     const target = searchArgs.restaurant_name || searchArgs.query || searchArgs.cuisine || "a dish";
     return {
-      ...clarify(`I couldn't find ${target} in ${user.city} matching your filters within ₹${cap}.${filterNote} Would you like to browse other dishes with the same budget and dietary restrictions?`,
+      ...clarify(isTe
+        ? `${user.city} lo mee budget ₹${cap} ki, mee food preferences ki saripoye ${target} dorakaledu.${filterNote} Ave restrictions tho vere dishes chupinchana?`
+        : `I couldn't find ${target} in ${user.city} matching your filters within ₹${cap}.${filterNote} Would you like to browse other dishes with the same budget and dietary restrictions?`,
         ["Show other dishes", "Try a different cuisine"]),
       memoryPatch: { recommendedDishes: [], activeConstraints: {}, pendingClarification: "broaden_search" },
     };
@@ -1145,7 +1150,7 @@ export async function runGuidedFallbackTurn(
     const isHighVal = Boolean(prev.parsed.requires_high_value_confirmation);
     writeReply(
       isTe
-        ? `**${intent.dish.restaurant_name}** నుండి **${intent.dish.name}** కార్ట్‌కి చేర్చబడింది (మొత్తం **₹${prev.parsed.total_amount}** · ETA **${prev.parsed.delivery_eta_minutes} నిమిషాలు**).${isHighVal ? " (గమనిక: ₹2,000 కంటే ఎక్కువ విలువ గల ఆర్డర్)" : ""} ఆర్డర్ చేయడానికి **"అవును"** అని చెప్పండి!`
+        ? `**${intent.dish.restaurant_name}** nunchi **${intent.dish.name}** cart lo add chesanu. Total **₹${prev.parsed.total_amount}**, delivery **${prev.parsed.delivery_eta_minutes} nimishallo**. ${isHighVal ? "₹2,000 paina kabatti rendu confirmations kavali." : ""} Order cheyyalante **Yes** ani cheppandi.`
         : `Added ${intent.quantity}× **${intent.dish.name}** from **${intent.dish.restaurant_name}** to your cart.\n- Total Bill: **₹${prev.parsed.total_amount}** (incl. ₹${prev.parsed.taxes} GST) · ETA **${prev.parsed.delivery_eta_minutes} mins**${
             isHighVal
               ? "\n- **High-Value Notice (> ₹2,000):** Two separate confirmations will be required before placing."
@@ -1263,7 +1268,7 @@ export async function runGuidedFallbackTurn(
     }
     writeReply(
       isTe
-        ? `ఆర్డర్ పెట్టబడింది! **#${String(placeRes.parsed.order_id).slice(-8)}** · మొత్తం **₹${placeRes.parsed.total_amount}** · ETA **${placeRes.parsed.delivery_eta_minutes} నిమిషాలు**!`
+        ? `Order place ayyindi! **#${String(placeRes.parsed.order_id).slice(-8)}** · Total **₹${placeRes.parsed.total_amount}** · Delivery **${placeRes.parsed.delivery_eta_minutes} nimishallo**.`
         : `Order placed! **#${String(placeRes.parsed.order_id).slice(-8)}** at **${placeRes.parsed.restaurant_name}** · Total **₹${placeRes.parsed.total_amount}** · ETA **${placeRes.parsed.delivery_eta_minutes} mins**. Track your rider live anytime!`
     );
     return {
@@ -1304,7 +1309,7 @@ export async function runGuidedFallbackTurn(
       );
       writeReply(
         isTe
-          ? `సూచించిన రెస్టారెంట్లు అన్నీ ఇప్పుడు ఓపెన్‌లో ఉన్నాయి:\n${lines.join("\n")}`
+          ? `Ee restaurants ippudu open ga unnayi.\n${lines.join("\n")}`
           : `All suggested kitchens in **${user.city}** are currently **Open**:\n${lines.join("\n")}`
       );
       return {
@@ -1353,7 +1358,7 @@ export async function runGuidedFallbackTurn(
     const first = user.name.split(" ")[0];
     writeReply(
       isTe
-        ? `నమస్కారం **${first}**! నేను **ట్విగ్గీ జీనీ**. **${user.city}** లో మీకు నచ్చిన భోజనం వెతకడానికి, ధరలు పోల్చడానికి, లేదా మాట్లాడుకోవడానికి సిద్ధంగా ఉన్నాను!`
+        ? `Namaskaram **${first}**! Nenu **Twiggy Genie**. **${user.city}** lo meeku em tinalani undi?`
         : `Hey **${first}**! I'm **Twiggy Genie**. Happy to just chat, help you brainstorm cravings in **${user.city}**, compare options, or track orders—what's on your mind?`,
       true
     );
@@ -1369,7 +1374,7 @@ export async function runGuidedFallbackTurn(
   if (intent.kind === "THANKS") {
     writeReply(
       isTe
-        ? "ఎప్పుడైనా సంతోషమే! ఇంకేదైనా కావాలంటే చెప్పండి."
+        ? "Inkemaina kavali ante cheppandi!"
         : "Anytime! Let me know whenever you'd like recommendations, cart tweaks, or just a quick chat."
     );
     return {
@@ -1385,7 +1390,7 @@ export async function runGuidedFallbackTurn(
     const cRes = await emitTool("view_cart", {});
     const items = (cRes.parsed.items as Array<Record<string, unknown>>) ?? [];
     if (items.length === 0) {
-      writeReply("Your cart is empty. Which dish should I set the quantity for?");
+      writeReply(isTe ? "Mee cart khaali ga undi. Ee quantity ye dish ki kavali?" : "Your cart is empty. Which dish should I set the quantity for?");
       return {
         assistantText: emittedTexts.join(""),
         assistantParts: [{ type: "text", text: emittedTexts.join("") }],
@@ -1456,7 +1461,7 @@ export async function runGuidedFallbackTurn(
     const vc = await emitTool("view_cart", {});
     const items = (vc.parsed.items as Array<Record<string, unknown>>) ?? [];
     if (items.length === 0) {
-      writeReply("Your cart is currently empty. Want me to look up some dishes or browse restaurants?");
+      writeReply(isTe ? "Mee cart khaali ga undi. Konni dishes chupinchana?" : "Your cart is currently empty. Want me to look up some dishes or browse restaurants?");
       return {
         assistantText: emittedTexts.join(""),
         assistantParts: [{ type: "text", text: emittedTexts.join("") }],
@@ -1469,6 +1474,7 @@ export async function runGuidedFallbackTurn(
     writeReply(
       pv.isError
         ? String(pv.parsed.message || "Could not preview cart.")
+        : isTe ? `Mee cart total **₹${pv.parsed.total_amount}**. Delivery ki **${pv.parsed.delivery_eta_minutes} nimishalu** padutundi. Order confirm cheyyala?`
         : `Your cart has ${items.length} item(s) totaling **₹${pv.parsed.total_amount}** (incl. ₹${pv.parsed.taxes} GST · ETA **${pv.parsed.delivery_eta_minutes} mins**). Ready whenever you say confirm!`
     );
     return {
@@ -1761,7 +1767,7 @@ export async function runGuidedFallbackTurn(
   // Natural conversational fallback — never repetitive food-bot spam!
   writeReply(
     isTe
-      ? `నేను మీతో తెలుగు, ఇంగ్లీష్, లేదా హింగ్లిష్‌లో మాట్లాడగలను! మీరు ఏం తినాలనుకుంటున్నారో చెప్పండి లేదా మీ బడ్జెట్/ఆర్డర్ గురించి అడగండి.`
+      ? `Meeku em kavalo cheppandi. Dishes, budget, cart leda order tracking lo help chestanu.`
       : `I want to make sure I catch what you mean—could you tell me a bit more about what you're looking for right now? (We can talk casually, explore food, compare dishes, or check an order.)`,
     true
   );
