@@ -206,3 +206,168 @@ html.dark .twiggy-map-road-major {
 html.dark .twiggy-map-district-text {
   fill: #94a3b8 !important;
 }
+
+/* Shared storefront and account styling */
+.brand-mark {
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg,#4940dc,#3930ab);
+  color: white;
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  box-shadow: 0 4px 12px #3730a326;
+  flex-shrink: 0;
+}
+button:focus-visible, select:focus-visible, input:focus-visible {
+  outline: 3px solid #818cf8;
+  outline-offset: 2px;
+}
+.welcome {
+  display: grid;
+  place-items: center;
+  padding: 40px 24px;
+  background-image: radial-gradient(ellipse at top right, #14b8a615, transparent 60%);
+}
+.welcome-panel {
+  width: min(100%, 1020px);
+  display: grid;
+  grid-template-columns: 1fr 1.03fr;
+  overflow: hidden;
+  border-radius: 30px;
+  box-shadow: 0 22px 65px #1e1b4b14, 0 0 0 1px #818cf826;
+}
+.welcome-food { position: relative; background: #141232; color: white; }
+.welcome-food img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:52% 40%; }
+.welcome-food > div {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: clamp(28px, 3.6vw, 45px);
+  background: linear-gradient(180deg,transparent 25%,#0c092539 42%,#120e34ef 85%,#100e32);
+}
+.welcome-food span {color:#90ffea}
+.welcome-food h2 {font-size:clamp(36px,3.6vw,50px); font-weight:800; line-height:1.08; letter-spacing:-.045em; margin:14px 0;}
+.welcome-food p {max-width:355px; color:#edeaff; line-height:1.6;}
+.welcome-form {padding:clamp(32px,4vw,56px);}
+.welcome-form header {margin-bottom:36px;}
+.welcome-fields h1 {font-size:30px; line-height:1.15;}
+.welcome-fields input,.welcome-fields select {min-height:44px;}
+.welcome-fields button[type=submit] {background:#087e73; min-height:48px;}
+.welcome-fields button[type=submit]:hover {background:#086459;}
+.store-summary {max-width: min(36vw,420px);overflow-wrap:anywhere;}
+.store-actions > *, .store-bar > div:first-child > .relative > button {min-height:36px;}
+.store-nav button {font-size:14px; min-height:42px;}
+.store-nav button > svg {width:17px;height:17px;}
+.cuisines {padding-top:6px;}
+.cuisine-list {justify-content:space-between; gap:8px;}
+.cuisine-list button {background:none; width:calc((100% - 56px)/8);min-width:98px;}
+.cuisine-list img {width:82px;height:82px;border-radius:50%;box-shadow:0 3px 8px #0f172a19;}
+.cuisine-list button span {font-size:13px; margin-top:10px;line-height:1.45;}
+.cuisine-list button[aria-pressed=true] {background:#6366f114;}
+.food-search {display:flex;gap:10px;margin-bottom:12px;font-size:14px;}
+.food-search input {height:44px;padding-left:42px;}
+.food-search svg {top:13px;left:15px;width:18px;height:18px;}
+.food-search button {padding-inline:28px;}
+.food-filters > * {min-height:36px;}
+.food-filters select {margin-left:auto;}
+.restaurant-list > div {box-shadow:0 3px 12px #1e1b4b09;}
+.restaurant-list .absolute.bottom-2\.5 {bottom:14px;left:16px;right:16px;}
+.restaurant-list .absolute.bottom-2\.5 .text-base {font-size:20px;margin-bottom:3px;}
+.restaurant-list .absolute.inset-0 {background:linear-gradient(transparent 20%,#100d26e6);}
+.restaurant-list .p-3\.5 > p {font-size:13px;line-height:1.5;}
+.restaurant-list .p-3\.5 > button {min-height:40px;font-size:14px;}
+.genie-panel {height:calc(100dvh - 208px);min-height:510px;flex:none;}
+.genie-bar {max-height:55%; overflow-y:auto;}
+.genie-bar button {min-height:30px;}
+.genie-prompts {flex-wrap:nowrap;overflow:auto;scrollbar-width:thin;}
+.genie-prompts button {white-space:nowrap;}
+.chat-feed {min-height:0;overscroll-behavior:contain;}
+.genie-welcome {min-height:100%; padding:18px 0;}
+.genie-welcome img {margin-bottom:20px;}
+.genie-composer input {font-size:14px;}
+@media(max-width:939px) {
+  .welcome-panel {grid-template-columns:1fr;max-width:500px;}
+  .welcome-food {height:145px;}
+  .welcome-food img {object-position:50% 53%;}
+  .welcome-food > div {background:linear-gradient(90deg,#100e32ec,transparent);padding:22px 28px;}
+  .welcome-food h2 {font-size:29px;margin:6px 0 0;}
+  .welcome-food p {display:none;}
+  .store-bar > div {width:100%;justify-content:space-between;}
+  .store-bar > div:first-child > .relative > div {left:auto;right:0;max-width:calc(100vw - 24px);}
+  .store-summary {max-width:50vw;}
+  .genie-panel {height:calc(100dvh - 250px);}
+}
+@media(max-width:639px) {
+  .welcome {display:block;padding:0;}
+  .welcome-panel {max-width:none;border-radius:0;min-height:100dvh;grid-template-rows:auto 1fr;}
+  .welcome-form {padding:22px;}
+  .welcome-form header {margin-bottom:22px;}
+  .welcome-fields h1 {font-size:25px;}
+  .welcome-fields input,.welcome-fields select {font-size:16px;}
+  .store-bar {padding:10px 12px;gap:8px;}
+  .store-summary {display:none;}
+  .store-bar > div:first-child {gap:4px;}
+  .store-bar .brand-mark {width:35px;height:35px;border-radius:11px;}
+  .store-bar > div:first-child > button {gap:7px;}
+  .store-bar > div:first-child > .relative > button {max-width:35vw;padding-inline:7px;}
+  .store-actions {gap:4px;}
+  .store-actions > * {padding-inline:7px;gap:4px;font-size:11px;}
+  .store-actions > button {min-width:34px;justify-content:center;}
+  .store-main {padding:10px 10px 78px;}
+  .store-main section {gap:12px;}
+  .store-nav {gap:3px;padding:4px;}
+  .store-nav button {flex-direction:column;gap:3px;font-size:11px;padding:6px 0;position:relative;}
+  .store-nav .animate-pulse {position:absolute;right:9px;top:6px;}
+  .cuisines {padding:3px 4px 0;}
+  .cuisines > div:first-child {margin-bottom:6px;}
+  .cuisines h2 {font-size:18px;}
+  .cuisine-list {gap:2px;}
+  .cuisine-list button {min-width:86px;padding:6px 2px;}
+  .cuisine-list img {width:64px;height:64px;}
+  .cuisine-list button span {font-size:12px;margin-top:6px;}
+  .food-search {gap:6px;font-size:13px;}
+  .food-search button {padding-inline:13px;}
+  .food-filters {overflow:auto;flex-wrap:nowrap;scrollbar-width:thin;padding:3px 1px;}
+  .food-filters > * {flex-shrink:0;}
+  .genie-panel {height:calc(100dvh - 198px);min-height:445px;}
+  .genie-bar {padding:8px;}
+  .genie-bar > div:first-child {padding:6px 8px;margin-bottom:6px;}
+  .genie-bar > div:first-child > div:last-child {flex-wrap:nowrap;overflow-x:auto;white-space:nowrap;width:100%;}
+  .genie-bar > div:first-child button {flex-shrink:0;}
+  .chat-feed {padding:8px;}
+  .genie-composer {display:grid;grid-template-columns:1fr auto auto;gap:6px;padding:8px;}
+  .genie-composer input {grid-column:1/-1;width:100%;font-size:16px;}
+  .genie-composer button {justify-content:center;}
+}
+@media(max-width:370px){.store-actions > span{display:none}}
+html.dark .store-bar .text-indigo-600,html.dark .welcome .text-indigo-600 {color:#b8b6ff;}
+html.dark .cuisine-list button {background:transparent!important;}
+html.dark .cuisine-list button[aria-pressed=true] {border-color:#a5b4fc;}
+.dish-picks {grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));}
+.dish-pick {align-items:flex-start;overflow-wrap:anywhere;}
+.dish-pick > img {width:64px;height:64px;}
+.dish-pick > div:last-child button {min-height:34px; padding-inline:12px;}
+.dish-pick > div:last-child span {font-size:11px;}
+.dish-pick > div:last-child span:first-child {font-size:16px;}
+.restaurant-list button[aria-label^="Add "] {min-height:34px;}
+@media(max-width:639px){
+  .dish-pick {display:grid;grid-template-columns:auto 1fr;}
+  .dish-pick > img {width:50px;height:50px;}
+  .dish-pick > div:last-child {grid-column:1/-1;flex-direction:row;align-items:center;gap:8px;}
+  .dish-pick > div:last-child button {margin-left:auto;}
+}
+/* Account for the notice above the tabs and the fixed cart on small screens. */
+@media(max-width:1023px){
+  .store-main:has(.genie-panel) {display:flex; flex-direction:column; min-height:calc(100dvh - 120px); padding-bottom:12px;}
+  .store-main:has(.genie-panel.with-cart) {padding-bottom:74px;}
+  .store-main:has(.genie-panel) > div:last-child {display:flex; flex:1; flex-direction:column;}
+  .store-main section:has(.genie-panel) {flex:1;}
+  .genie-panel, .genie-panel.with-cart {height:auto; flex:1 0 390px; min-height:390px;}
+  .genie-panel .chat-feed {flex-basis:0; height:0; min-height:152px;}
+}
+@media(max-width:639px){
+  .store-main:has(.genie-panel) {min-height:calc(100dvh - 101px);}
+}

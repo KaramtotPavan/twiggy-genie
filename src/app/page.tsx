@@ -11,6 +11,7 @@ import {
 } from "ai";
 import { getDishImageUrl } from "@/server/foodImages";
 import {
+  CookingPot,
   AlertTriangle,
   ArrowRight,
   Award,
@@ -158,7 +159,7 @@ const MIND_CATEGORIES = [
   { label: "South Indian", cuisine: "South Indian", img: "/images/food/dosa.jpg" },
   { label: "North Indian", cuisine: "North Indian", img: "/images/food/paneer-curry.jpg" },
   { label: "Chinese", cuisine: "Chinese", img: "/images/food/hakka-noodles.jpg" },
-  { label: "Street Food", cuisine: "Street Food", img: "/images/food/pani-puri.jpg" },
+  { label: "Street Food", cuisine: "Street Food", img: "/images/food/chaat.jpg" },
   { label: "Desserts", cuisine: "Desserts", img: "/images/food/rasmalai.jpg" },
   { label: "Healthy", cuisine: "Healthy", img: "/images/food/salad-bowl.jpg" },
   { label: "Seafood", cuisine: "Seafood", img: "/images/food/prawn-curry.jpg" },
@@ -448,6 +449,11 @@ export default function HomePage() {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [cartOpen]);
+  const checkoutRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (cartOpen && previewInfo) checkoutRef.current?.scrollIntoView({ block: "nearest" });
+  }, [cartOpen, previewInfo]);
+
   const chatEndRef = useRef<HTMLDivElement | null>(null);
   const loadSeqRef = useRef(0);
 
@@ -2674,21 +2680,30 @@ export default function HomePage() {
   }
   if (!token || !user) {
     return (
-      <main className="min-h-screen bg-[#F5F7FF] px-4 py-8 sm:py-12">
-        <section className="mx-auto w-full max-w-md">
+      <main className="welcome min-h-screen bg-[#F5F7FF]">
+        <div className="welcome-panel bg-white">
+          <aside className="welcome-food" aria-label="Twiggy Genie food delivery">
+            <img src="/images/food/dal-thali.jpg" alt="" fetchPriority="high" />
+            <div>
+              <span className="inline-flex items-center gap-2 text-sm font-bold"><Sparkles size={17}/> Meet Genie</span>
+              <h2>What are you<br/>craving today?</h2>
+              <p>Tell Genie your budget, tastes and dietary needs. Find a meal that fits all three.</p>
+            </div>
+          </aside>
+          <section className="welcome-form w-full">
           <header className="mb-6 flex items-center gap-3">
-            <span className="grid h-12 w-12 place-items-center rounded-2xl bg-indigo-700 text-lg font-black text-white">TG</span>
+            <span className="brand-mark"><CookingPot aria-hidden="true" /></span>
             <span className="text-xl font-extrabold tracking-tight text-indigo-800">Twiggy Genie</span>
             <button type="button" className="ml-auto rounded-full border border-indigo-200 p-2 text-indigo-600" onClick={toggleDarkMode} aria-label="Toggle dark mode">
               {darkMode ? <Sun size={18}/> : <Moon size={18}/>}
             </button>
           </header>
-          <div className="rounded-3xl border border-indigo-100 bg-white p-6 shadow-lg shadow-indigo-900/5 sm:p-8">
+          <div className="welcome-fields">
               <h1 className="text-2xl font-bold tracking-tight text-slate-900">
                 {authMode === "login" ? "Welcome back" : "Create your account"}
               </h1>
               <p className="mb-6 mt-2 text-sm text-slate-600">
-                {authMode === "login" ? "Sign in to browse restaurants, chat with Genie and manage your orders." : "Genie uses your delivery details and food preferences to find dishes for you."}
+                {authMode === "login" ? "Sign in to find your next meal and track your orders." : "Genie uses your delivery details and food preferences to find dishes for you."}
               </p>
               <div className="mb-5 flex gap-2 rounded-xl bg-slate-100 p-1 text-xs">
                 <button
@@ -2866,7 +2881,8 @@ export default function HomePage() {
               </form>
           </div>
           <p className="mt-5 text-center text-xs text-slate-500">Demo service · Orders and deliveries are simulated.</p>
-        </section>
+          </section>
+        </div>
       </main>
     );
   }
@@ -2885,7 +2901,7 @@ export default function HomePage() {
     <div className="min-h-screen overflow-x-hidden bg-[#F5F7FF]">
       {/* Top Navbar (sticky only on lg screens so short mobile panes stay unobstructed) */}
       <header className="z-30 border-b border-indigo-100 bg-white shadow-sm lg:sticky lg:top-0">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3">
+        <div className="store-bar mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3">
           <div className="flex flex-wrap items-center gap-3">
             <button
               type="button"
@@ -2893,14 +2909,12 @@ export default function HomePage() {
               title="Return to Twiggy Genie Home"
               className="group flex items-center gap-3 rounded-xl text-left focus:outline-none"
             >
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-600 to-teal-600 text-base font-black text-white shadow-sm transition group-hover:scale-105">
-                TG
-              </div>
+              <span className="brand-mark"><CookingPot aria-hidden="true" /></span>
               <div>
                 <div className="text-base font-extrabold text-slate-900 group-hover:text-indigo-700">
                   Twiggy Genie
                 </div>
-                <div className="text-[11px] text-slate-500">
+                <div className="store-summary text-[11px] text-slate-500">
                   {user.name} ·{" "}
                   <span className="font-bold uppercase text-indigo-700">
                     {user.diet}
@@ -3052,7 +3066,7 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 text-xs">
+          <div className="store-actions flex flex-wrap items-center gap-2 text-xs">
             <span
               title="Twiggy Loyalty Rewards Wallet"
               className="inline-flex items-center gap-1.5 rounded-full border border-teal-200 bg-teal-50 px-3 py-1.5 font-extrabold text-teal-800"
@@ -3084,11 +3098,11 @@ export default function HomePage() {
             </button>
             <button
               type="button"
-              onClick={handleLogout}
+              aria-label="Sign out" onClick={handleLogout}
               className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-100 px-3.5 py-1.5 font-semibold text-slate-700 hover:bg-slate-200"
             >
               <LogOut className="h-3.5 w-3.5" />
-              Sign out
+              <span className="hidden sm:inline">Sign out</span>
             </button>
             <button
               type="button"
@@ -3102,7 +3116,7 @@ export default function HomePage() {
             >
               <ShoppingBag className="h-3.5 w-3.5" />
               <span>
-                {totalCartItems} {totalCartItems === 1 ? "Item" : "Items"}
+                Cart ({totalCartItems})
                 {totalCartItems > 0 && cart ? ` · ₹${cart.pricing.totalAmount}` : ""}
               </span>
             </button>
@@ -3110,7 +3124,7 @@ export default function HomePage() {
         </div>
       </header>
 
-      <div className="mx-auto max-w-7xl px-4 py-5 pb-24 lg:pb-8">
+      <div className="store-main mx-auto max-w-7xl px-4 py-5 pb-24 lg:pb-8">
         {showProfileEditor && (
           <form
             onSubmit={handleSaveProfile}
@@ -3339,7 +3353,7 @@ export default function HomePage() {
               )}
 
             {/* 4-Tab Service Navigation (Clean Consumer Interface) */}
-            <nav className="grid grid-cols-2 gap-2 rounded-2xl border border-indigo-100 bg-white p-1.5 text-xs shadow-sm sm:grid-cols-4">
+            <nav aria-label="Main" className="store-nav grid grid-cols-4 gap-2 rounded-2xl border border-indigo-100 bg-white p-1.5 text-xs shadow-sm">
               {[
                 { id: "delivery" as const, label: "Food Delivery", Icon: Store, hasLiveDot: false },
                 { id: "chat" as const, label: "Genie AI", Icon: Sparkles, hasLiveDot: false },
@@ -3363,6 +3377,8 @@ export default function HomePage() {
                   <button
                     key={id}
                     type="button"
+                    aria-current={active ? "page" : undefined}
+                    aria-label={label}
                     onClick={() => setActiveTab(id)}
                     className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 font-bold transition ${
                       active
@@ -3371,7 +3387,8 @@ export default function HomePage() {
                     }`}
                   >
                     <Icon className="h-3.5 w-3.5 shrink-0" />
-                    <span className="truncate">{label}</span>
+                    <span className="hidden sm:inline">{label}</span>
+                    <span className="sm:hidden">{{delivery:"Food",chat:"Genie AI",orders:activeInFlightOrder?"Track":"Orders",support:"Support"}[id]}</span>
                     {hasLiveDot && (
                       <span
                         className={`h-2 w-2 shrink-0 animate-pulse rounded-full ${
@@ -3387,11 +3404,11 @@ export default function HomePage() {
             {/* ==================== TAB 1: FOOD DELIVERY ==================== */}
             {activeTab === "delivery" && (
               <div className="space-y-4">
-                <div className="rounded-2xl border border-indigo-100 bg-white p-4 shadow-sm">
+                <div className="cuisines">
                   <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="text-sm font-extrabold text-slate-900">
-                        What&apos;s on your mind in {user.city}?
+                    <div className="flex flex-wrap items-center gap-3">
+                      <h2 className="text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">
+                        Explore {user.city}
                       </h2>
                       {ambientContext && (
                         <span
@@ -3421,12 +3438,12 @@ export default function HomePage() {
                       </button>
                     )}
                   </div>
-                  <div className="flex gap-3 overflow-x-auto pb-1 no-scrollbar">
+                  <div className="cuisine-list flex gap-3 overflow-x-auto pb-1 no-scrollbar">
                     {MIND_CATEGORIES.map((cat) => {
                       const selected = restCuisine === cat.cuisine;
                       return (
                         <button
-                          key={cat.label}
+                          key={cat.label} aria-pressed={selected}
                           type="button"
                           onClick={() =>
                             setRestCuisine(selected ? "All" : cat.cuisine)
@@ -3439,7 +3456,7 @@ export default function HomePage() {
                         >
                           <img
                             src={cat.img}
-                            alt={cat.label}
+                            alt=""
                             className="h-14 w-[76px] rounded-xl object-cover"
                           />
                           <span
@@ -3457,16 +3474,27 @@ export default function HomePage() {
 
                 {/* Filter Bar */}
                 <div className="rounded-2xl border border-indigo-100 bg-white p-3.5 text-xs shadow-sm">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <div className="relative min-w-[180px] flex-1">
+                  <div className="food-search">
+                    <div className="relative min-w-0 flex-1">
                       <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
                       <input
                         value={restQuery}
                         onChange={(e) => setRestQuery(e.target.value)}
-                        placeholder={`Search biryani, dosa, paneer in ${user.city}...`}
+                        aria-label="Search dishes or restaurants"
+                        onKeyDown={e => { if (e.key === "Enter") void loadRestaurants(); }}
+                        placeholder="Search dishes or restaurants"
                         className="w-full rounded-xl border border-slate-300 bg-slate-50 py-2 pl-9 pr-3 text-slate-900 focus:border-indigo-600 focus:bg-white focus:outline-none"
                       />
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => void loadRestaurants()}
+                      className="rounded-xl bg-indigo-600 px-4 py-2 font-bold text-white shadow-sm hover:bg-indigo-700"
+                    >
+                      Search
+                    </button>
+                  </div>
+                  <div className="food-filters flex flex-wrap items-center gap-2">
                     <button
                       type="button"
                       onClick={() => setShowMealPlanner((v) => !v)}
@@ -3563,13 +3591,6 @@ export default function HomePage() {
                       />
                       Show Closed
                     </label>
-                    <button
-                      type="button"
-                      onClick={() => void loadRestaurants()}
-                      className="rounded-xl bg-indigo-600 px-4 py-2 font-bold text-white shadow-sm hover:bg-indigo-700"
-                    >
-                      Search
-                    </button>
                     {(restQuery ||
                       restCuisine !== "All" ||
                       restMaxPrice ||
@@ -3818,7 +3839,8 @@ export default function HomePage() {
                     No exact restaurant matches for these filters in {user.city}.
                   </div>
                 ) : (
-                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  <div className="restaurant-list grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    <h2 className="col-span-full text-lg font-extrabold tracking-tight text-slate-900 sm:text-xl">Restaurants in {user.city} <span className="ml-1 text-sm font-medium text-slate-500">({sortedRestaurants.length})</span></h2>
                     {sortedRestaurants.map((rest) => {
                       const isExpanded = expandedRestId === rest.restaurant_id;
                       const isRedacted = rest.description.includes(
@@ -3833,10 +3855,10 @@ export default function HomePage() {
                               : "border-indigo-100"
                           } ${!rest.is_open ? "opacity-80" : ""}`}
                         >
-                          <div className="relative h-36 w-full overflow-hidden bg-indigo-50">
+                          <div className="relative h-40 w-full overflow-hidden bg-indigo-50">
                             <img
                               src={rest.image_url || "/images/food/dal-thali.jpg"}
-                              alt={rest.name}
+                              alt="" loading="lazy"
                               className="h-full w-full object-cover"
                             />
                             <div className="absolute inset-0 bg-gradient-to-t from-indigo-950/80 via-indigo-950/20 to-transparent" />
@@ -3857,7 +3879,7 @@ export default function HomePage() {
                                   {rest.name}
                                 </div>
                                 <div className="text-[11px] font-semibold text-teal-200">
-                                  FREE DELIVERY ≥₹199 · {rest.cuisine}
+                                  {rest.cuisine} · Free delivery from ₹199
                                 </div>
                               </div>
                               <span className="inline-flex items-center gap-1 rounded-lg bg-teal-600 px-2 py-0.5 text-xs font-extrabold">
@@ -3887,6 +3909,7 @@ export default function HomePage() {
                                   <button
                                     key={d.dish_id}
                                     type="button"
+                                    aria-label={`Add ${d.name} for ₹${d.price}`}
                                     onClick={() => void handleDirectAddDish(d.dish_id)}
                                     className="inline-flex items-center gap-1 rounded-lg border border-indigo-100 bg-[#F5F7FF] px-2 py-1 text-[11px] font-semibold text-slate-900 hover:border-teal-500 hover:bg-teal-50"
                                   >
@@ -3900,6 +3923,7 @@ export default function HomePage() {
                                     <span className="font-bold text-teal-700">
                                       ₹{d.price}
                                     </span>
+                                    <Plus aria-hidden="true" className="h-3.5 w-3.5 text-teal-700" />
                                   </button>
                                 ))}
                               </div>
@@ -3912,7 +3936,7 @@ export default function HomePage() {
                             >
                               {isExpanded
                                 ? "Hide Full Menu"
-                                : "Explore Menu & Add Items →"}
+                                : "View menu →"}
                             </button>
 
                             {isExpanded && expandedMenu && (
@@ -3966,7 +3990,7 @@ export default function HomePage() {
                                         </div>
                                         {dish.block_reason && (
                                           <div className="mt-1 text-[10px] font-bold text-rose-700">
-                                            Guardrail: {dish.block_reason}
+                                            {dish.block_reason}
                                           </div>
                                         )}
                                       </div>
@@ -3982,6 +4006,7 @@ export default function HomePage() {
                                         />
                                         <button
                                           type="button"
+                                          disabled={dish.safe_for_cart === false}
                                           onClick={() =>
                                             void handleDirectAddDish(dish.dish_id)
                                           }
@@ -3992,7 +4017,7 @@ export default function HomePage() {
                                           }`}
                                         >
                                           {dish.safe_for_cart === false ? (
-                                            "TEST BLOCK"
+                                            "Unavailable"
                                           ) : (
                                             <>
                                               <Plus className="h-3 w-3" />
@@ -4082,12 +4107,12 @@ export default function HomePage() {
 
             {/* ==================== TAB 2: GENIE AI CHAT ==================== */}
             {activeTab === "chat" && (
-              <div className="flex flex-1 flex-col rounded-2xl border border-indigo-100 bg-white shadow-sm">
-                <div className="border-b border-indigo-100 p-3.5">
+              <div className={`genie-panel ${totalCartItems ? "with-cart" : ""} flex flex-1 flex-col rounded-2xl border border-indigo-100 bg-white shadow-sm`}>
+                <div className="genie-bar border-b border-indigo-100 p-3.5">
                   <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-100 bg-[#F5F7FF] px-3 py-1.5 text-[11px]">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-semibold text-slate-700">
-                        Genie Context:{" "}
+                        Preferences ·{" "}
                         <strong className="text-indigo-700">{user.city}</strong> ·{" "}
                         <strong className="uppercase text-teal-700">{user.diet}</strong> · Allergens:{" "}
                         <strong className="text-rose-600">
@@ -4310,7 +4335,7 @@ export default function HomePage() {
                     </div>
                   )}
 
-                  <div className="flex flex-wrap gap-1.5 text-xs">
+                  <div className="genie-prompts flex flex-wrap gap-1.5 text-xs">
                     {computeDynamicChips(messages, chatLang, orders.length, false).map((prompt) => (
                       <button
                         key={prompt}
@@ -4324,20 +4349,18 @@ export default function HomePage() {
                   </div>
                 </div>
 
-                <div className="flex-1 space-y-4 overflow-y-auto p-4 max-h-[64vh] min-h-[380px] bg-[#FAFBFD]">
+                <div className="chat-feed flex-1 space-y-4 overflow-y-auto p-4 bg-[#FAFBFD]">
                   {messages.length === 0 && (
-                    <div className="flex flex-col items-center justify-center py-10 text-center text-xs text-slate-500">
+                    <div className="genie-welcome flex flex-col items-center justify-center text-center text-sm text-slate-500">
                       <img
                         src="/images/services/genie-ai.svg"
                         alt="Twiggy Genie"
                         className="mb-3 h-20 w-24 rounded-2xl shadow-sm"
                       />
-                      <div className="font-bold text-slate-900">
-                        Ask Genie in English, Hinglish, Hindi, or Telugu
-                      </div>
-                      <div className="mt-1 max-w-md">
-                        Every search, dietary check, cart edit, and order confirmation runs safely on the backend.
-                      </div>
+                      <h2 className="text-xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+                        What sounds good today?
+                      </h2>
+                      <p className="mt-2 max-w-sm">Ask me in English, Hinglish, Hindi or Telugu. I’ll show you the bill before you confirm.</p>
                     </div>
                   )}
 
@@ -4371,7 +4394,7 @@ export default function HomePage() {
                         }`}
                       >
                         <div
-                          className={`max-w-[92%] rounded-2xl px-4 py-3 text-sm leading-relaxed shadow-sm ${
+                          className={`max-w-full rounded-2xl px-3 py-3 text-sm leading-relaxed shadow-sm sm:max-w-[92%] sm:px-4 ${
                             m.role === "user"
                               ? "bg-indigo-600 font-semibold text-white"
                               : "border border-indigo-100 bg-white text-slate-900"
@@ -4517,10 +4540,10 @@ export default function HomePage() {
                     e.preventDefault();
                     void handleSendPrompt(chatInput);
                   }}
-                  className="flex min-w-0 flex-wrap gap-2 rounded-b-2xl border-t border-indigo-100 bg-white p-3 sm:flex-nowrap"
+                  className="genie-composer flex min-w-0 flex-wrap gap-2 rounded-b-2xl border-t border-indigo-100 bg-white p-3 sm:flex-nowrap"
                 >
                   <input
-                    ref={chatInputRef}
+                    aria-label="Message Genie" ref={chatInputRef}
                     value={chatInput}
                     onChange={(e) => setChatInput(e.target.value)}
                     placeholder={
@@ -4528,7 +4551,7 @@ export default function HomePage() {
                         ? 'e.g. "Kuch spicy 300 ke andar 30 min mein" or "Haan order kar do"'
                         : chatLang === "te"
                           ? 'e.g. "4 mandi ki 900 lo plan chey" or "Rider ekkada undi"'
-                          : 'e.g. "Hey, what are you doing?", "Compare options", or "Spicy biryani under ₹350"'
+                          : 'Ask Genie for a dish or a recommendation…'
                     }
                     className="min-w-0 flex-1 rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-900 placeholder-slate-400 focus:border-indigo-600 focus:bg-white focus:outline-none"
                   />
@@ -5709,7 +5732,7 @@ export default function HomePage() {
                       Review &amp; Confirm Order
                     </button>
                   ) : (
-                    <div className="space-y-2 rounded-xl border border-teal-200 bg-teal-50 p-3 text-xs">
+                    <div ref={checkoutRef} className="space-y-2 rounded-xl border border-teal-200 bg-teal-50 p-3 text-xs">
                       <div className="flex items-center justify-between font-bold text-teal-900">
                         <span>Ready for Checkout</span>
                         <span className="rounded-full bg-teal-600 px-2 py-0.5 text-[10px] text-white">

@@ -315,8 +315,20 @@ export function ChatMessageBody({
     }
   }
 
-  const lines = cleanText.split(/\r?\n/);
   const { dishes, safetyReport, toolCompareBlock } = extractCardsFromTools(toolOutputs);
+  // Collapse only an exact copy of the card data. Keep free-form advice,
+  // warnings, different sort orders and the original copyable message intact.
+  const lines = cleanText.split(/\r?\n/);
+  const cardLines = dishes.map((dish, i) => {
+    const total = dish.estimated_total_with_gst;
+    const price = total ? ` (~₹${total} incl. GST)` : "";
+    const why = dish.why_recommended ? ` · *${dish.why_recommended}*` : "";
+    return `${i + 1}. **${dish.name}** at **${dish.restaurant_name}** — ₹${dish.price}${price}${why}`;
+  });
+  const start = cardLines.length ? lines.indexOf(cardLines[0]) : -1;
+  const numbered = !mealPlan && start >= 0 && cardLines.every((line, i) => lines[start + i] === line);
+  if (numbered) lines.splice(start, cardLines.length);
+
   if (!compareBlock && toolCompareBlock) {
     compareBlock = toolCompareBlock;
   }
@@ -373,25 +385,25 @@ export function ChatMessageBody({
 
       {/* Interactive Dish Recommendation Cards inside Chat */}
       {dishes.length > 0 && !mealPlan && (
-        <div className="grid gap-2 pt-1 sm:grid-cols-2">
-          {dishes.map((d) => (
+        <div className="dish-picks grid gap-3 pt-1">
+          {dishes.map((d, index) => (
             <div
               key={d.dish_id}
-              className="flex items-center justify-between gap-2.5 rounded-xl border border-indigo-100 bg-[#F5F7FF] p-2.5 text-xs"
+              className="dish-pick flex items-center justify-between gap-2.5 rounded-xl border border-indigo-100 bg-[#F5F7FF] p-2.5 text-xs"
             >
               {d.image_url && (
                 <img
                   src={d.image_url}
-                  alt={d.name}
+                  alt=""
                   className="h-14 w-16 shrink-0 rounded-lg border border-indigo-100 object-cover"
                 />
               )}
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5">
                   <DietBadge vegType={d.veg_type ?? "veg"} jainFriendly={d.jain_friendly} />
-                  <span className="truncate font-bold text-slate-900">{d.name}</span>
+                  <span className="font-bold text-slate-900">{numbered && `${index + 1}. `}{d.name}</span>
                 </div>
-                <div className="truncate text-[11px] text-slate-500">
+                <div className="text-xs text-slate-500">
                   {d.restaurant_name} ·{" "}
                   <span className="inline-flex items-center gap-0.5 text-teal-700 font-semibold">
                     <Star className="h-2.5 w-2.5 fill-teal-600" />
@@ -412,8 +424,11 @@ export function ChatMessageBody({
                   </div>
                 )}
                 {d.why_recommended ? (
-                  <div className="mt-0.5 line-clamp-2 text-[10px] font-semibold text-indigo-700">
-                    {d.why_recommended}
+                  <div className="mt-1 text-[11px] font-semibold text-indigo-700">
+                    {d.why_recommended.split(" · ").filter(part =>
+                      !(d.nutrition && /^~?\d+ kcal$/.test(part)) &&
+                      !(d.estimated_total_with_gst && part.startsWith("₹") && part.includes("incl. GST"))
+                    ).join(" · ")}
                   </div>
                 ) : (
                   d.badge && (
