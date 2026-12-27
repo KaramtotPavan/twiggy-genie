@@ -1,6 +1,6 @@
 "use client";
 
-import { authenticate, restoreAccount, signOut, listenForAccountChange, waitForService } from "./account/sessionClient";
+import { authenticate, restoreAccount, signOut, listenForAccountChange } from "./account/sessionClient";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useChat } from "@ai-sdk/react";
@@ -734,7 +734,8 @@ export default function HomePage() {
         setToken(saved);
         await refreshAllState();
       } else {
-        void waitForService(API_URL, signal).catch(() => {});
+        // Wake a sleeping backend once while the user fills in the form.
+        void fetch(API_URL + "/api/health", { cache: "no-store", signal }).catch(() => {});
       }
     }).catch(() => {
       if (!signal.aborted) setRestoreFailed(true);
@@ -1000,6 +1001,7 @@ export default function HomePage() {
 
   async function handleLoginOrRegister(e: React.FormEvent) {
     e.preventDefault();
+    if (authBusy) return;
     setAuthError(null);
     setAuthBusy(true);
     try {
@@ -2858,12 +2860,15 @@ export default function HomePage() {
                 )}
 
                 <p role="status" className="text-xs text-slate-600">
-                  {authBusy ? "Connecting… The first visit may take a minute. You can stay on this page."
+                  {authBusy ? "Connecting… If Twiggy is waking up, this can take a couple of minutes. Keep this page open."
                     : "Stay signed in for up to 14 days on this browser. Sign out on shared devices."}
                 </p>
                 {authError && (
                   <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-2.5 text-rose-700">
                     {authError}
+                    {authError.includes("ordering service") && (
+                      <a className="mt-2 block font-bold underline" href="https://twiggy-genie-nine-peach.vercel.app/">Open the public sign-in page</a>
+                    )}
                   </div>
                 )}
 

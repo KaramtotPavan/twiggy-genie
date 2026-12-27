@@ -1,6 +1,6 @@
 const path = "/account/session";
 const headers = { "X-Twiggy-Session": "1", "Content-Type": "application/json" };
-const unavailable = "We couldn't connect to the ordering service. Check your connection and try again.";
+const unavailable = "Twiggy couldn’t reach the ordering service. Please retry in a minute.";
 const eventKey = "twiggy_account_changed";
 
 export function listenForAccountChange() {
@@ -12,7 +12,7 @@ export function listenForAccountChange() {
 }
 
 function notifyTabs() {
-  localStorage.setItem(eventKey, String(Date.now()));
+  try { localStorage.setItem(eventKey, String(Date.now())); } catch { /* Cookie already updated. */ }
 }
 
 export async function signOut() {
@@ -24,7 +24,7 @@ export async function signOut() {
 // Poll only read-only endpoints during a cold start. Never replay a registration,
 // checkout, or cart mutation. Abort polling when the page is unmounted.
 async function retryRead<T>(read: (signal: AbortSignal) => Promise<T>, signal?: AbortSignal) {
-  const end = Date.now() + 105000;
+  const end = Date.now() + 150000;
   for (let attempt = 0; Date.now() < end; attempt++) {
     signal?.throwIfAborted();
     try {
@@ -55,17 +55,26 @@ export function waitForService(api: string, signal?: AbortSignal) {
 }
 
 export async function authenticate(api: string, mode: "login" | "register", credentials: object) {
-  await waitForService(api);
-  for (let attempt = 0; attempt < 2; attempt++) {
+  // A proxy health check can fail even while the session endpoint works.
+  // Sign in immediately. For registration, warm up before the one allowed write.
+  if (mode === "register") await waitForService(api);
+  for (let attempt = 0; attempt < 3; attempt++) {
     const res = await fetch(path, {
-      method: "POST", headers, body: JSON.stringify({ mode, credentials }),
+      method: "POST", redirect: "error", headers, body: JSON.stringify({ mode, credentials }),
       signal: AbortSignal.timeout(25000),
     }).catch(() => null);
     if (!res || res.status >= 500) {
       if (mode === "register") throw new Error("We couldn't verify registration. Try signing in with the same email and password.");
-      if (attempt === 0) { await waitForService(api); continue; }
+      if (attempt < 2) {
+        // Poll only reads during startup. Keep a final direct login attempt
+        // even when the health route itself is down.
+        const timeout = AbortSignal.timeout(attempt === 0 ? 15000 : 105000);
+        await waitForService(api, timeout).catch(() => {});
+        continue;
+      }
       break;
     }
+    if (!res.headers.get("content-type")?.includes("application/json")) throw new Error(unavailable);
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data.token) {
       if (res.status === 409) throw new Error("This email already has an account. Choose Sign In.");

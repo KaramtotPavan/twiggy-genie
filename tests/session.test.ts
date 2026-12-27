@@ -32,3 +32,27 @@ test("never repeat ambiguous account creation", async () => {
   await expect(authenticate("", "register", {})).rejects.toThrow(/verify registration/);
   expect(fetcher).toHaveBeenCalledTimes(2);
 });
+
+test("a broken health route cannot block a working sign-in", async () => {
+  const fetcher = vi.fn(async (url: string) => url === "/account/session"
+    ? Response.json({token:"saved"}) : new Response(null,{status:502}));
+  vi.stubGlobal("fetch",fetcher);
+  await expect(authenticate("", "login", {})).resolves.toBe("saved");
+  expect(fetcher).toHaveBeenCalledTimes(1);
+});
+
+test("a cold login recovers after the service wakes", async () => {
+  const fetcher = vi.fn().mockResolvedValueOnce(new Response(null,{status:503}))
+    .mockResolvedValueOnce(Response.json({status:"ok"}))
+    .mockResolvedValueOnce(Response.json({token:"saved"}));
+  vi.stubGlobal("fetch",fetcher);
+  await expect(authenticate("", "login", {})).resolves.toBe("saved");
+  expect(fetcher.mock.calls.map(([url]) => url)).toEqual(["/account/session","/api/health","/account/session"]);
+});
+
+test("do not repeat a rejected password", async () => {
+  const fetcher = vi.fn().mockResolvedValue(Response.json({message:"Invalid email or password."},{status:401}));
+  vi.stubGlobal("fetch",fetcher);
+  await expect(authenticate("", "login", {})).rejects.toThrow("Invalid email or password");
+  expect(fetcher).toHaveBeenCalledTimes(1);
+});

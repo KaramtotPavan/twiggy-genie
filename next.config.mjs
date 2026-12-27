@@ -12,6 +12,16 @@ const nextConfig = {
     ...(frontend ? { NEXT_PUBLIC_HOSTED: "true", NEXT_PUBLIC_API_URL: "" } : {}),
   },
   reactStrictMode: true,
+  // The team alias requires a Vercel session. Keep customer sign-ins on
+  // the public origin, where the account cookie can be restored next time.
+  async redirects() {
+    return ["/", "/group/:code"].map(source => ({
+      source,
+      has: [{ type: "host", value: "twiggy-genie-hack-0f8a\\.vercel\\.app" }],
+      destination: "https://twiggy-genie-nine-peach.vercel.app" + source,
+      permanent: false,
+    }));
+  },
   async rewrites() {
     if (frontend) return {
       beforeFiles: [
