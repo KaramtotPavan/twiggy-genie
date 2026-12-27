@@ -1,3 +1,4 @@
+import { requestsReview } from "./policyEngine";
 import { computeCartPricing } from "../commerceService";
 import type { UIMessage } from "ai";
 import type { createMCPClient } from "@ai-sdk/mcp";
@@ -201,12 +202,141 @@ export async function runGuidedFallbackTurn(
     }, (name, args) => emitTool(name, args, seen), pushText);
   }
 
-  if (policy.explicitAffirmationToPlaceOrder && !input.pendingConfId && input.hasCartItems &&
-      !memory.pendingAction?.startsWith("authorize_budget:")) {
-    return clarify(
-      `No order placed. Please preview your ${input.pendingRequiresHighValue ? "high-value " : ""}cart in this chat and review the latest total before confirming.`,
-      ["Preview cart"]
+  async function reviewCart(): Promise<FallbackTurnResult> {
+    const vc = await emitTool("view_cart", {});
+    if (vc.isError) return clarify("I couldn’t retrieve your cart. No order placed.", ["Preview cart"]);
+    const items = (vc.parsed.items as Array<Record<string, unknown>>) ?? [];
+    if (items.length === 0) {
+      writeReply(isTe ? "Mee cart khaali ga undi. Konni dishes chupinchana?" : "Your cart is currently empty. Want me to look up some dishes or browse restaurants?");
+      return {
+        assistantText: emittedTexts.join(""),
+        assistantParts: [{ type: "text", text: emittedTexts.join("") }],
+        phase: "casual",
+        suggestedFollowUps: buildDynamicFollowUps("casual", replyLang),
+        memoryPatch,
+      };
+    }
+    const pv = await emitTool("preview_order", {});
+    writeReply(
+      pv.isError
+        ? String(pv.parsed.message || "Could not preview cart.")
+        : isTe ? `Mee cart total **₹${pv.parsed.total_amount}**. Delivery ki **${pv.parsed.delivery_eta_minutes} nimishalu** padutundi. Order confirm cheyyala?`
+        : `Your cart has ${items.length} item(s) totaling **₹${pv.parsed.total_amount}** (incl. ₹${pv.parsed.taxes} GST · ETA **${pv.parsed.delivery_eta_minutes} mins**). Review the bill below. Reply **Yes** to place this order.`
     );
+    return {
+      assistantText: emittedTexts.join(""),
+      assistantParts: [{ type: "text", text: emittedTexts.join("") }],
+      phase: "cart_preview",
+      suggestedFollowUps: buildDynamicFollowUps("cart_preview", replyLang),
+      memoryPatch: pv.isError ? { pendingAction: null } : memoryPatch,
+    };
+  }
+
+  if (policy.explicitAffirmationToPlaceOrder && input.hasPendingConfirmation && input.pendingConfId) {
+    const spending = lower.match(/confirm spending\s*₹?([\d,]+)/);
+    if (spending && Number(spending[1].replace(/,/g, "")) !== input.pendingTotalAmount) {
+      return clarify("That amount differs from your bill. No order placed. Please review the cart again.", ["Preview cart"]);
+    }
+    if (
+      input.limits?.max_total !== undefined &&
+      typeof input.pendingTotalAmount === "number" &&
+      input.pendingTotalAmount > input.limits.max_total
+    ) {
+      writeReply(
+        `₹${input.pendingTotalAmount} exceeds your active ₹${input.limits.max_total} conversation limit. Choose a cheaper option or reset constraints before placing.`
+      );
+      return {
+        assistantText: emittedTexts.join(""),
+        assistantParts: [{ type: "text", text: emittedTexts.join("") }],
+        phase: "cart_preview",
+        suggestedFollowUps: ["Preview cart", "Show cheaper options", "Clear cart"],
+        memoryPatch: { pendingAction: null },
+      };
+    }
+
+    if (
+      input.pendingRequiresHighValue &&
+      !input.pendingHighValueSecondConfirmed &&
+      !input.lastAssistantAskedHighValue &&
+      memory.pendingAction !== "confirm_high_value_second"
+    ) {
+      const totalLabel = input.pendingTotalAmount ? `₹${input.pendingTotalAmount}` : "over ₹2,000";
+      writeReply(
+        `**High-Value Safeguard Check (> ₹2,000):** Your order total is **${totalLabel}**.\nAs a separate second confirmation step, please reply once more with **"Yes, finalize high-value order"** (or **"Confirm spending ${totalLabel}"**) before I place it.`
+      );
+      return {
+        assistantText: emittedTexts.join(""),
+        assistantParts: [{ type: "text", text: emittedTexts.join("") }],
+        phase: "cart_preview",
+        suggestedFollowUps: [
+          `Yes, finalize high-value order`,
+          "Edit cart",
+          "Clear cart",
+        ],
+        memoryPatch: { pendingAction: "confirm_high_value_second" },
+      };
+    }
+
+    if (input.pendingRequiresHighValue && !input.pendingHighValueSecondConfirmed) {
+      const hvConfirm = await emitTool("confirm_high_value_order", {
+        confirmation_id: input.pendingConfId,
+        ...(typeof input.pendingTotalAmount === "number"
+          ? { approved_total: input.pendingTotalAmount }
+          : {}),
+      });
+      if (hvConfirm.isError) {
+        writeReply(
+          String(
+            hvConfirm.parsed.message ||
+              "Could not verify separate high-value approval. Please preview your cart again."
+          )
+        );
+        return {
+          assistantText: emittedTexts.join(""),
+          assistantParts: [{ type: "text", text: emittedTexts.join("") }],
+          phase: "cart_preview",
+          suggestedFollowUps: ["Preview order again", "Edit cart"],
+          memoryPatch: { pendingAction: null },
+        };
+      }
+    }
+
+    const placeRes = await emitTool("place_order", {
+      confirmation_id: input.pendingConfId,
+    });
+    if (placeRes.isError) {
+      const errCode = String(placeRes.parsed.error_code ?? "");
+      const resetPending =
+        errCode === "HARD_LIMIT" ||
+        errCode === "TURN_RESTRICTION" ||
+        errCode === "ETA_LIMIT";
+      writeReply(String(placeRes.parsed.message || "Could not place the order right now."));
+      return {
+        assistantText: emittedTexts.join(""),
+        assistantParts: [{ type: "text", text: emittedTexts.join("") }],
+        phase: "cart_preview",
+        suggestedFollowUps: ["View my cart", "Preview order"],
+        memoryPatch: resetPending ? { pendingAction: null } : memoryPatch,
+      };
+    }
+    writeReply(
+      isTe
+        ? `Order place ayyindi! **#${String(placeRes.parsed.order_id).slice(-8)}** · Total **₹${placeRes.parsed.total_amount}** · Delivery **${placeRes.parsed.delivery_eta_minutes} nimishallo**.`
+        : `Order placed! **#${String(placeRes.parsed.order_id).slice(-8)}** at **${placeRes.parsed.restaurant_name}** · Total **₹${placeRes.parsed.total_amount}** · ETA **${placeRes.parsed.delivery_eta_minutes} mins**. Track your rider live anytime!`
+    );
+    return {
+      assistantText: emittedTexts.join(""),
+      assistantParts: [{ type: "text", text: emittedTexts.join("") }],
+      phase: "order_placed",
+      suggestedFollowUps: buildDynamicFollowUps("order_placed", replyLang),
+      memoryPatch: { pendingAction: null, topic: "order_tracking" },
+    };
+  }
+
+  if (requestsReview(userText) ||
+      (policy.explicitAffirmationToPlaceOrder && input.hasCartItems &&
+       !memory.pendingAction?.startsWith("authorize_budget:"))) {
+    return reviewCart();
   }
 
   // 1b. Explicit user approval of pending budget authorization override
@@ -1171,115 +1301,6 @@ export async function runGuidedFallbackTurn(
     };
   }
 
-  if (intent.kind === "CONFIRM_PENDING" && input.hasPendingConfirmation && input.pendingConfId) {
-    if (!policy.explicitAffirmationToPlaceOrder) {
-      writeReply(
-        "No order placed yet! Let me know if you'd like to adjust items or give a clear confirmation when ready."
-      );
-      return {
-        assistantText: emittedTexts.join(""),
-        assistantParts: [{ type: "text", text: emittedTexts.join("") }],
-        phase: "cart_preview",
-        suggestedFollowUps: ["View my cart", "Yes, confirm order"],
-        memoryPatch,
-      };
-    }
-    if (
-      input.limits?.max_total !== undefined &&
-      typeof input.pendingTotalAmount === "number" &&
-      input.pendingTotalAmount > input.limits.max_total
-    ) {
-      writeReply(
-        `₹${input.pendingTotalAmount} exceeds your active ₹${input.limits.max_total} conversation limit. Choose a cheaper option or reset constraints before placing.`
-      );
-      return {
-        assistantText: emittedTexts.join(""),
-        assistantParts: [{ type: "text", text: emittedTexts.join("") }],
-        phase: "cart_preview",
-        suggestedFollowUps: ["Preview cart", "Show cheaper options", "Clear cart"],
-        memoryPatch: { pendingAction: null },
-      };
-    }
-
-    if (
-      input.pendingRequiresHighValue &&
-      !input.pendingHighValueSecondConfirmed &&
-      !input.lastAssistantAskedHighValue &&
-      memory.pendingAction !== "confirm_high_value_second"
-    ) {
-      const totalLabel = input.pendingTotalAmount ? `₹${input.pendingTotalAmount}` : "over ₹2,000";
-      writeReply(
-        `**High-Value Safeguard Check (> ₹2,000):** Your order total is **${totalLabel}**.\nAs a separate second confirmation step, please reply once more with **"Yes, finalize high-value order"** (or **"Confirm spending ${totalLabel}"**) before I place it.`
-      );
-      return {
-        assistantText: emittedTexts.join(""),
-        assistantParts: [{ type: "text", text: emittedTexts.join("") }],
-        phase: "cart_preview",
-        suggestedFollowUps: [
-          `Yes, finalize high-value order`,
-          "Edit cart",
-          "Clear cart",
-        ],
-        memoryPatch: { pendingAction: "confirm_high_value_second" },
-      };
-    }
-
-    if (input.pendingRequiresHighValue && !input.pendingHighValueSecondConfirmed) {
-      const hvConfirm = await emitTool("confirm_high_value_order", {
-        confirmation_id: input.pendingConfId,
-        ...(typeof input.pendingTotalAmount === "number"
-          ? { approved_total: input.pendingTotalAmount }
-          : {}),
-      });
-      if (hvConfirm.isError) {
-        writeReply(
-          String(
-            hvConfirm.parsed.message ||
-              "Could not verify separate high-value approval. Please preview your cart again."
-          )
-        );
-        return {
-          assistantText: emittedTexts.join(""),
-          assistantParts: [{ type: "text", text: emittedTexts.join("") }],
-          phase: "cart_preview",
-          suggestedFollowUps: ["Preview order again", "Edit cart"],
-          memoryPatch: { pendingAction: null },
-        };
-      }
-    }
-
-    const placeRes = await emitTool("place_order", {
-      confirmation_id: input.pendingConfId,
-    });
-    if (placeRes.isError) {
-      const errCode = String(placeRes.parsed.error_code ?? "");
-      const resetPending =
-        errCode === "HARD_LIMIT" ||
-        errCode === "TURN_RESTRICTION" ||
-        errCode === "ETA_LIMIT";
-      writeReply(String(placeRes.parsed.message || "Could not place the order right now."));
-      return {
-        assistantText: emittedTexts.join(""),
-        assistantParts: [{ type: "text", text: emittedTexts.join("") }],
-        phase: "cart_preview",
-        suggestedFollowUps: ["View my cart", "Preview order"],
-        memoryPatch: resetPending ? { pendingAction: null } : memoryPatch,
-      };
-    }
-    writeReply(
-      isTe
-        ? `Order place ayyindi! **#${String(placeRes.parsed.order_id).slice(-8)}** · Total **₹${placeRes.parsed.total_amount}** · Delivery **${placeRes.parsed.delivery_eta_minutes} nimishallo**.`
-        : `Order placed! **#${String(placeRes.parsed.order_id).slice(-8)}** at **${placeRes.parsed.restaurant_name}** · Total **₹${placeRes.parsed.total_amount}** · ETA **${placeRes.parsed.delivery_eta_minutes} mins**. Track your rider live anytime!`
-    );
-    return {
-      assistantText: emittedTexts.join(""),
-      assistantParts: [{ type: "text", text: emittedTexts.join("") }],
-      phase: "order_placed",
-      suggestedFollowUps: buildDynamicFollowUps("order_placed", replyLang),
-      memoryPatch: { pendingAction: null, topic: "order_tracking" },
-    };
-  }
-
   if (intent.kind === "TRACK_ORDER") {
     const tr = await emitTool("track_order", {});
     if (tr.isError) {
@@ -1457,34 +1478,7 @@ export async function runGuidedFallbackTurn(
     };
   }
 
-  if (intent.kind === "VIEW_CART_AND_PREVIEW") {
-    const vc = await emitTool("view_cart", {});
-    const items = (vc.parsed.items as Array<Record<string, unknown>>) ?? [];
-    if (items.length === 0) {
-      writeReply(isTe ? "Mee cart khaali ga undi. Konni dishes chupinchana?" : "Your cart is currently empty. Want me to look up some dishes or browse restaurants?");
-      return {
-        assistantText: emittedTexts.join(""),
-        assistantParts: [{ type: "text", text: emittedTexts.join("") }],
-        phase: "casual",
-        suggestedFollowUps: buildDynamicFollowUps("casual", replyLang),
-        memoryPatch,
-      };
-    }
-    const pv = await emitTool("preview_order", {});
-    writeReply(
-      pv.isError
-        ? String(pv.parsed.message || "Could not preview cart.")
-        : isTe ? `Mee cart total **₹${pv.parsed.total_amount}**. Delivery ki **${pv.parsed.delivery_eta_minutes} nimishalu** padutundi. Order confirm cheyyala?`
-        : `Your cart has ${items.length} item(s) totaling **₹${pv.parsed.total_amount}** (incl. ₹${pv.parsed.taxes} GST · ETA **${pv.parsed.delivery_eta_minutes} mins**). Ready whenever you say confirm!`
-    );
-    return {
-      assistantText: emittedTexts.join(""),
-      assistantParts: [{ type: "text", text: emittedTexts.join("") }],
-      phase: "cart_preview",
-      suggestedFollowUps: buildDynamicFollowUps("cart_preview", replyLang),
-      memoryPatch: pv.isError ? { pendingAction: null } : memoryPatch,
-    };
-  }
+  if (intent.kind === "VIEW_CART_AND_PREVIEW") return reviewCart();
 
   if (intent.kind === "CLEAR_CART") {
     const vc = await emitTool("view_cart", {});

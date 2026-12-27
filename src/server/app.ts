@@ -29,6 +29,7 @@ function buildCorsOriginHandler():
 export function createApp() {
   const app = express();
   app.disable("x-powered-by");
+  if (process.env.RENDER === "true") app.set("trust proxy", 1);
 
   app.use((req, res, next) => {
     res.setHeader("X-Content-Type-Options", "nosniff");

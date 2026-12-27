@@ -15,7 +15,7 @@ async function forward(req: Request, context: {params: Promise<{segments: string
   url.pathname = "/" + segments.map(encodeURIComponent).join("/");
   url.search = new URL(req.url).search;
   const headers = new Headers();
-  for (const key of ["accept", "authorization", "content-type", "mcp-session-id", "mcp-protocol-version", "last-event-id"]) {
+  for (const key of ["accept", "authorization", "x-conversation-id", "x-chat-lang", "content-type", "mcp-session-id", "mcp-protocol-version", "last-event-id"]) {
     const value = req.headers.get(key);
     if (value) headers.set(key,value);
   }

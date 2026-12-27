@@ -56,3 +56,21 @@ test("do not repeat a rejected password", async () => {
   await expect(authenticate("", "login", {})).rejects.toThrow("Invalid email or password");
   expect(fetcher).toHaveBeenCalledTimes(1);
 });
+
+test("hosted chat forwards the selected conversation and language without cookies", async () => {
+  const {POST: forward} = await import("../src/app/bridge/[...segments]/route");
+  vi.stubEnv("TWIGGY_FRONTEND","true");
+  try {
+    vi.stubGlobal("fetch",vi.fn(async (_, init:RequestInit) => {
+      const headers = new Headers(init.headers);
+      expect(headers.get("x-conversation-id")).toBe("current-chat");
+      expect(headers.get("x-chat-lang")).toBe("te");
+      expect(headers.has("cookie")).toBe(false);
+      return new Response("ok");
+    }));
+    const req = new Request("https://example.test/api/chat", {method:"POST", headers:{
+      "x-conversation-id":"current-chat","x-chat-lang":"te",cookie:"private=1",
+    }});
+    expect((await forward(req,{params:Promise.resolve({segments:["api","chat"]})})).status).toBe(200);
+  } finally { vi.unstubAllEnvs(); }
+});

@@ -14,7 +14,9 @@ Twiggy Genie assumes both **catalog metadata** and **AI callers / chat prompts**
 ### 2.1 Authentication, Session Isolation & Rate Limiting (`auth.ts`, `nextAuth.ts`, `rateLimit.ts`)
 - **Production JWT Secret Fail-Closed**: `getJwtSecret()` rejects missing, `< 24`-char, or known insecure placeholder secrets (`"twiggy-genie-local-dev-secret-change-in-production-2026"`, `"replace-with-secure-random-jwt-secret-min-32-chars"`, etc.) whenever `NODE_ENV === "production"` and `NEXT_PHASE !== "phase-production-build"`.
 - **Live `tokenVersion` Revocation**: Both Express (`requireAuth`, `authenticateMcpRequest`) and Next.js API routes (`authenticateNextRequest()` on `/api/chat`, `/api/chat/status`, `/api/conversations*`, `/api/voice/transcribe`) query `prisma.user.findUnique` and reject revoked/rotated tokens with `401 TOKEN_REVOKED`.
-- **IP Sliding-Window Rate Limiting**: Applied to `POST /api/eval/token` (`EVAL_TOKEN_RATE_LIMIT`), `/api/auth/login`, `/api/auth/register`, public `/api/group-cart/:shareCode*`, and global `/api/*`.
+- New passwords require at least 12 characters after trimming, four distinct characters and at most 72 UTF-8 bytes. Registration uses bcrypt cost 12. Existing accounts keep their hashes. Evaluator identities cannot use password login. Tokens require HS256, the Twiggy audience and expiry.
+- The browser sign-in endpoint checks origin, stores a path-limited HttpOnly cookie and validates it on restore. Sign-out clears the cookie. Use token revocation to invalidate outstanding bearer tokens.
+- **IP Fixed-Window Rate Limiting**: Applied to `POST /api/eval/token` (`EVAL_TOKEN_RATE_LIMIT`), `/api/auth/login`, `/api/auth/register`, public `/api/group-cart/:shareCode*`, and global `/api/*`.
 - **Cross-User Isolation**: All carts, orders, order confirmations, guardrail events, support tickets, and AI conversations scope every Prisma read/write by authenticated `userId`. Tested explicitly (`tests/adversarial.test.ts` + `tests/conversationalAgent.test.ts`).
 
 ### 2.2 Cryptographic Checkout Lock & Two-Stage High-Value (> ₹2,000) Safeguard

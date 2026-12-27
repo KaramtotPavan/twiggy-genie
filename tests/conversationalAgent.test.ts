@@ -224,6 +224,46 @@ describe("Conversational Genie Agent, Memory, Failover & 20-Scenario Suite", () 
     return readAgentResponse(res);
   }
 
+  it("checks out a registered account only after review in the same chat", async () => {
+    const post = (path: string, body: object) => fetch(baseUrl + "/api/auth/" + path, {
+      method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify(body),
+    });
+    const profile = {email: "Test" + Date.now() + "@example.test", name:"Test",
+      password: crypto.randomUUID(), address:"42 Test Lane", city:"Bengaluru", diet:"veg"};
+    for (const password of ["short", " ".repeat(20), "🙃".repeat(20) + "abc"]) {
+      expect((await post("register", {...profile, password})).status).toBe(400);
+    }
+    const registration = await post("register", profile);
+    expect(registration.status).toBe(201);
+    expect(registration.headers.get("cache-control")).toContain("no-store");
+    const {user} = await registration.json();
+    expect(user.passwordHash).toBeUndefined();
+    expect((await post("login", {...profile,password:"incorrect"})).status).toBe(401);
+    const login = await post("login", {...profile,email:profile.email.toLowerCase()});
+    expect(login.status).toBe(200);
+    const {token} = await login.json();
+    await addToCart(user.id,{dish_id:"D1815",quantity:1});
+    const turn = async (text: string, conversationId?: string | null) => {
+      const context = await fetch(baseUrl + "/api/chat-context", {headers:{Authorization:"Bearer " + token}});
+      return readAgentResponse(await orchestrateGenieChat({
+        ...await context.json(), conversationId, messages:[makeUserMsg(text)], token, mcpBaseUrl:baseUrl,
+        modelCandidatesOverride:[{provider:"google",label:"must not decide checkout",model:new MockLanguageModelV3()}],
+      }));
+    };
+    const preview = await turn("Can you place my order?");
+    expect(preview.text).toContain("Payable");
+    const separate = await turn("Yes, place my order");
+    expect(separate.tools.map(t=>t.toolName)).not.toContain("place_order");
+    const review = await turn("Review my order", preview.conversationId);
+    expect(review.tools.map(t=>t.toolName)).toEqual(["view_cart","preview_order"]);
+    expect(await prisma.order.count({where:{userId:user.id}})).toBe(0);
+    const placed = await turn("Yes, please place my order", review.conversationId);
+    expect(placed.tools.map(t=>t.toolName)).toEqual(["place_order"]);
+    expect(placed.text).toContain("Order placed!");
+    await turn("Yes",review.conversationId);
+    expect(await prisma.order.count({where:{userId:user.id}})).toBe(1);
+  });
+
   it("swaps only the requested line, preserves quantity and requires a fresh preview", async () => {
     const r = await fetch(baseUrl + "/api/eval/token", {
       method:"POST",headers:{"Content-Type":"application/json"},

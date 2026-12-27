@@ -8,10 +8,7 @@ interface WindowBucket {
 const buckets = new Map<string, WindowBucket>();
 
 function extractClientIp(req: Request): string {
-  const fwd = req.headers["x-forwarded-for"];
-  if (typeof fwd === "string" && fwd.trim()) {
-    return fwd.split(",")[0].trim();
-  }
+  // Use Express's trusted proxy boundary rather than a client-provided first hop.
   return req.ip || req.socket.remoteAddress || "unknown";
 }
 

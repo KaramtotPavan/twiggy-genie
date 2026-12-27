@@ -120,6 +120,12 @@ async function requireAuth(
 export function createApiRouter() {
   const router = express.Router();
 
+  router.use(["/auth", "/eval/token", "/token"], (_req, res, next) => {
+    res.set("Cache-Control", "private, no-store");
+    next();
+  });
+  const emailInput = z.string().trim().max(254).email().toLowerCase();
+  const dummyPassword = hashPassword(crypto.randomBytes(32).toString("hex"), 12);
   const evalTokenLimiter = createRateLimiter({
     keyPrefix: "eval-token",
     windowMs: 60_000,
@@ -164,7 +170,7 @@ export function createApiRouter() {
       const allergens = normalizeAllergenList(body.allergens);
       const rand = crypto.randomBytes(6).toString("hex");
       const email = `eval_${rand}@eval.twiggy.local`;
-      const passwordHash = await hashPassword(rand);
+      const passwordHash = await hashPassword(crypto.randomBytes(32).toString("hex"));
       const validScopeSet = new Set<string>(MCP_SCOPES);
       const resolvedScopes: McpScope[] = body.scopes?.length
         ? (body.scopes.filter((s) => validScopeSet.has(s)) as McpScope[])
@@ -218,8 +224,10 @@ export function createApiRouter() {
     authLimiter,
     asyncHandler(async (req, res) => {
       const schema = z.object({
-        email: z.string().email(),
-        password: z.string().min(8),
+        email: emailInput,
+        password: z.string().min(12).refine(p => p.trim().length >= 12 &&
+          Buffer.byteLength(p, "utf8") <= 72 && new Set(p).size >= 4,
+          "Use a stronger password with at least 12 characters and at most 72 UTF-8 bytes."),
         name: z.string().trim().min(1).max(100),
         city: z.string().default("Bengaluru"),
         address: z.string().trim().min(5).max(250),
@@ -238,7 +246,7 @@ export function createApiRouter() {
       const cityInfo = getCityInfo(body.city);
       const diet = normalizeDietInput(body.diet);
       const allergens = normalizeAllergenList(body.allergens);
-      const passwordHash = await hashPassword(body.password);
+      const passwordHash = await hashPassword(body.password, 12);
 
       const user = await prisma.user.create({
         data: {
@@ -284,14 +292,18 @@ export function createApiRouter() {
     authLimiter,
     asyncHandler(async (req, res) => {
       const schema = z.object({
-        email: z.string().email(),
-        password: z.string().min(1),
+        email: emailInput,
+        password: z.string().min(1).max(1024),
       });
       const body = schema.parse(req.body);
       const user = await prisma.user.findUnique({
         where: { email: body.email.toLowerCase().trim() },
       });
-      if (!user || !(await comparePassword(body.password, user.passwordHash))) {
+      // Run a real comparison even for unknown accounts. Evaluator identities
+      // are bearer-only and cannot become persistent browser sessions.
+      const matches = await comparePassword(body.password, user?.passwordHash ?? await dummyPassword);
+      if (!user || user.isEvalUser || !matches ||
+          (/^\$2[aby]\$12\$/.test(user.passwordHash) && Buffer.byteLength(body.password) > 72)) {
         throw new ValidationError("Invalid email or password.", "INVALID_CREDENTIALS", 401);
       }
 
@@ -1380,10 +1392,10 @@ export function createApiRouter() {
       });
       return;
     }
-    console.error("[api] Unhandled error:", err);
+    console.error("[api] Unhandled error", err instanceof Error ? err.name : "unknown");
     res.status(500).json({
       error: "INTERNAL_ERROR",
-      message: err instanceof Error ? err.message : "Unexpected server error",
+      message: "Unexpected server error",
     });
   });
 

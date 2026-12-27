@@ -2871,7 +2871,7 @@ export default function HomePage() {
                     Password
                   </label>
                   <input
-                    type="password" autoComplete={authMode === "login" ? "current-password" : "new-password"} minLength={authMode === "register" ? 8 : 1} placeholder={authMode === "register" ? "At least 8 characters" : ""}
+                    type="password" autoComplete={authMode === "login" ? "current-password" : "new-password"} minLength={authMode === "register" ? 12 : 1} placeholder={authMode === "register" ? "At least 12 characters" : ""}
                     id="auth-password" value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     required

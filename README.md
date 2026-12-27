@@ -141,6 +141,12 @@ flowchart TD
 - **Untrusted data** — Restaurant descriptions are treated as data. Text filtering and server-side authorization limit what injected instructions can do.
 - **Conversation** — Genie supports follow-up edits, English, Hinglish and Telugu, voice controls, preference memory and time-of-day suggestions. Invitees sign in before joining shared carts. Order updates use server-sent events.
 
+### Checkout from Genie
+
+With items in the cart, ask **Review my order**. Verify the quantities, total, fees and address. Reply **Yes, place my order** in the same chat. A question such as **Can you place my order?** displays a bill without submitting it. Above ₹2,000, review the extra prompt and confirm again. An order ID means the simulated order succeeded. The app does not charge a payment method.
+
+The web proxy forwards the conversation ID and language along with the bearer token. The server validates conversation ownership and matches the last recorded preview before calling MCP. A preview from a different chat cannot authorize this one. If you switch conversations, ask for a fresh review.
+
 ## Evaluation results
 
 These are the committed **27 December 2026** results. Each row links to its underlying report. The suites overlap and measure different behaviours.

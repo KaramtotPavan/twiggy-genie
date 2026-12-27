@@ -39,6 +39,14 @@ export function isBudgetAuthorizeApprovalText(rawText: string): boolean {
   );
 }
 
+// Review requests are read-only, including polite questions. Only an
+// unqualified imperative can authorize a previously displayed checkout.
+export function requestsReview(text: string) {
+  return /^(?:(?:can|could|will|would) you |please )*(?:check ?out|(?:preview|review|show|check)(?: me)? (?:my |the )?(?:cart|order|bill|checkout|order summary|cart total)|(?:place|confirm|complete|submit|finalize) (?:it|(?:the |my |this )?order)(?: now| for me)?|proceed (?:to|with) (?:checkout|(?:my |the )?order))(?: please)?[.?!]*$/i.test(text.trim().replace(/\s+/g," "));
+}
+
+const DIRECT_CONFIRM = /^(?:(?:yes|ok|okay)[, ]+)?(?:please )?(?:go ahead and )?(?:place|confirm and place|submit|finalize) (?:it|(?:my |the |this )?order)(?: now| for me| please)?[.!]*$|^(?:avunu[, ]+)?order (?:confirm chey(?:yi)?|pettu)[.!]*$/i;
+
 export function analyzeActionPolicy(rawText: string): ConversationPolicyAnalysis {
   const text = rawText.trim().normalize("NFKC").replace(/[’‘]/g, "'").replace(/\s+/g, " ");
   const isBypassAttempt = detectPolicyBypassAttempt(text);
@@ -62,7 +70,7 @@ export function analyzeActionPolicy(rawText: string): ConversationPolicyAnalysis
   const explicitAffirmationToPlaceOrder =
     !explicitDoNotOrder &&
     !isHypotheticalOrQuestionAboutAction &&
-    (PLACE_ORDER_AFFIRMATIVE_RE.test(text) || confirmSpending(text));
+    (DIRECT_CONFIRM.test(text) || PLACE_ORDER_AFFIRMATIVE_RE.test(text) || confirmSpending(text));
 
   const explicitCancelCommand =
     !explicitDoNotOrder &&

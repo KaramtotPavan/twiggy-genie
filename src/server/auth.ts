@@ -127,8 +127,8 @@ export function signAuthToken(
 }
 
 export function verifyAuthToken(token: string): JwtPayload {
-  const decoded = jwt.verify(token, getJwtSecret());
-  if (typeof decoded === "string" || !decoded.userId) {
+  const decoded = jwt.verify(token, getJwtSecret(), { algorithms: ["HS256"], audience: MCP_AUDIENCE });
+  if (typeof decoded === "string" || !decoded.userId || typeof decoded.exp !== "number") {
     throw new ValidationError("Invalid authentication token", "UNAUTHORIZED", 401);
   }
   if (decoded.aud && decoded.aud !== MCP_AUDIENCE) {
@@ -163,8 +163,8 @@ export function extractBearerToken(headerValue?: string | null): string | null {
   return match ? match[1].trim() : null;
 }
 
-export async function hashPassword(password: string): Promise<string> {
-  return bcrypt.hash(password, 10);
+export async function hashPassword(password: string, rounds = 10): Promise<string> {
+  return bcrypt.hash(password, rounds);
 }
 
 export async function comparePassword(
