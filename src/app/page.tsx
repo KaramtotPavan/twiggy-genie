@@ -2772,7 +2772,14 @@ export default function HomePage() {
 
   // ==================== LOGGED-OUT ROYAL INDIGO & TEAL HERO ====================
   if (checkingSession) {
-    return <main role="status" className="grid min-h-screen place-items-center bg-indigo-50 font-bold text-indigo-800">Connecting to Twiggy Genie…</main>;
+    return (
+      <main role="status" className="grid min-h-screen place-items-center bg-indigo-50 px-6 text-center">
+        <div>
+          <h1 className="text-xl font-bold text-indigo-800">Connecting to Twiggy Genie…</h1>
+          <p className="mt-3 max-w-sm text-slate-700">After a quiet period, startup can take a minute. Keep this tab open while we check your session.</p>
+        </div>
+      </main>
+    );
   }
 
   if (restoreFailed && !user) {

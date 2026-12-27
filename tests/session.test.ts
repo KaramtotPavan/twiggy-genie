@@ -74,3 +74,20 @@ test("hosted chat forwards the selected conversation and language without cookie
     expect((await forward(req,{params:Promise.resolve({segments:["api","chat"]})})).status).toBe(200);
   } finally { vi.unstubAllEnvs(); }
 });
+
+test("a 50-second service startup fits inside the sign-in and restore timeouts", async () => {
+  const waits: number[] = [];
+  const timeout = vi.spyOn(AbortSignal, "timeout").mockImplementation(ms => {
+    waits.push(ms);
+    return new AbortController().signal;
+  });
+  try {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({user:{id:"user"},token:"saved"})));
+    await authenticate("", "login", {});
+    await POST(request());
+    await GET(request());
+    expect(waits.length).toBeGreaterThanOrEqual(3);
+    expect(Math.min(...waits)).toBeGreaterThan(50000);
+    expect(waits[0]).toBeGreaterThan(waits[1]);
+  } finally { timeout.mockRestore(); }
+});

@@ -28,7 +28,7 @@ async function retryRead<T>(read: (signal: AbortSignal) => Promise<T>, signal?: 
   for (let attempt = 0; Date.now() < end; attempt++) {
     signal?.throwIfAborted();
     try {
-      const timeout = AbortSignal.timeout(20000);
+      const timeout = AbortSignal.timeout(Math.min(62000, Math.max(1, end - Date.now())));
       return await read(signal ? AbortSignal.any([signal, timeout]) : timeout);
     } catch {
       signal?.throwIfAborted();
@@ -61,7 +61,7 @@ export async function authenticate(api: string, mode: "login" | "register", cred
   for (let attempt = 0; attempt < 3; attempt++) {
     const res = await fetch(path, {
       method: "POST", redirect: "error", headers, body: JSON.stringify({ mode, credentials }),
-      signal: AbortSignal.timeout(25000),
+      signal: AbortSignal.timeout(62000),
     }).catch(() => null);
     if (!res || res.status >= 500) {
       if (mode === "register") throw new Error("We couldn't verify registration. Try signing in with the same email and password.");

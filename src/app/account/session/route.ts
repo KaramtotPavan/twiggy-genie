@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 30;
+export const maxDuration = 60;
 
 // Only this same-origin browser endpoint receives the persistent cookie.
 // Commerce, chat and MCP still require explicit bearer credentials.
@@ -49,7 +49,7 @@ export async function GET(req: NextRequest) {
   try {
     const check = await fetch(backend + "/api/profile", {
       headers: { Authorization: "Bearer " + token }, cache: "no-store",
-      redirect: "error", signal: AbortSignal.timeout(16000),
+      redirect: "error", signal: AbortSignal.timeout(55000),
     });
     if (check.status === 401) return session({}, "");
     if (check.ok) {
@@ -69,7 +69,7 @@ export async function POST(req: NextRequest) {
     const res = await fetch(backend + "/api/auth/" + input.mode, {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify(input.credentials), cache: "no-store",
-      redirect: "error", signal: AbortSignal.timeout(20000),
+      redirect: "error", signal: AbortSignal.timeout(55000),
     });
     if (!res.headers.get("content-type")?.includes("application/json")) return reply({}, 503);
     const data = await res.json();
